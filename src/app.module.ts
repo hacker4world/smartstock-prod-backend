@@ -18,6 +18,7 @@ import { RequestReturnModule } from './request-return-module/request-return.modu
 import { EventsModule } from './events-module/events.module';
 import { RolesModule } from './roles-module/roles.module';
 import { PermissionsModule } from './common/permissions/permissions.module';
+import { ScheduleModule } from '@nestjs/schedule';
 
 @Module({
   imports: [
@@ -28,6 +29,7 @@ import { PermissionsModule } from './common/permissions/permissions.module';
 
     SharedJwtModule,
     PermissionsModule,
+    ScheduleModule.forRoot(),
 
     // Configure TypeORM connection to MySQL
     TypeOrmModule.forRootAsync({

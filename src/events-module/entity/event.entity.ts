@@ -20,6 +20,10 @@ export class CustomEvent {
   @Column({ type: 'date', nullable: false })
   date: Date;
 
+  /** Set once the reminder notification has been dispatched. */
+  @Column({ type: 'datetime', nullable: true })
+  reminderSentAt: Date | null;
+
   @CreateDateColumn()
   createdAt: Date;
 

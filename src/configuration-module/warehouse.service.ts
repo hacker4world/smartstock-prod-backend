@@ -8,6 +8,10 @@ import {
   SuccessResponse,
   successResponse,
 } from '../common/utils/success-response';
+import {
+  buildExcelBuffer,
+  EXCEL_DATE_FORMAT,
+} from 'src/common/utils/excel-export';
 
 @Injectable()
 export class WarehouseService {
@@ -27,6 +31,41 @@ export class WarehouseService {
   async findAll(): Promise<SuccessResponse<Warehouse[]>> {
     const warehouses = await this.warehouseRepository.find();
     return successResponse(warehouses, 'Entrepôts récupérés avec succès');
+  }
+
+  /** Builds an .xlsx workbook containing every warehouse (dépôt). */
+  async exportToExcel(): Promise<Buffer> {
+    const warehouses = await this.warehouseRepository.find({
+      order: { name: 'ASC' },
+    });
+
+    return buildExcelBuffer({
+      sheetName: 'Dépôts',
+      columns: [
+        { header: 'ID', key: 'id', width: 8 },
+        { header: 'Nom', key: 'name', width: 34 },
+        { header: 'Adresse', key: 'address', width: 44 },
+        {
+          header: 'Date de création',
+          key: 'createdAt',
+          width: 20,
+          numFmt: EXCEL_DATE_FORMAT,
+        },
+        {
+          header: 'Date de modification',
+          key: 'updatedAt',
+          width: 20,
+          numFmt: EXCEL_DATE_FORMAT,
+        },
+      ],
+      rows: warehouses.map((warehouse) => ({
+        id: warehouse.id,
+        name: warehouse.name,
+        address: warehouse.address ?? '',
+        createdAt: warehouse.createdAt,
+        updatedAt: warehouse.updatedAt,
+      })),
+    });
   }
 
   async findOne(id: number): Promise<SuccessResponse<Warehouse>> {

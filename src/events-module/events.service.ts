@@ -7,12 +7,14 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { CustomEvent } from './entity/event.entity';
 import { CreateCustomEventDto } from './dto/create-custom-event.dto';
+import { EventReminderService } from './event-reminder.service';
 
 @Injectable()
 export class EventService {
   constructor(
     @InjectRepository(CustomEvent)
     private readonly eventRepository: Repository<CustomEvent>,
+    private readonly eventReminderService: EventReminderService,
   ) {}
 
   /**
@@ -24,7 +26,17 @@ export class EventService {
       description: dto.description,
       date: new Date(dto.date), // ensures date parsing
     });
-    return this.eventRepository.save(event);
+    const savedEvent = await this.eventRepository.save(event);
+
+    // Send a reminder immediately when the event is already within 3 days.
+    // Never let a reminder failure break event creation.
+    try {
+      await this.eventReminderService.dispatchIfDue(savedEvent);
+    } catch {
+      // Best-effort: the scheduled run will retry later.
+    }
+
+    return savedEvent;
   }
 
   /**

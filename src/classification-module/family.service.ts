@@ -8,6 +8,10 @@ import {
   SuccessResponse,
   successResponse,
 } from '../common/utils/success-response';
+import {
+  buildExcelBuffer,
+  EXCEL_DATE_FORMAT,
+} from 'src/common/utils/excel-export';
 
 @Injectable()
 export class FamilyService {
@@ -29,6 +33,39 @@ export class FamilyService {
       relations: ['subfamilies'],
     });
     return successResponse(families, 'Familles récupérées avec succès');
+  }
+
+  /** Builds an .xlsx workbook containing every family. */
+  async exportToExcel(): Promise<Buffer> {
+    const families = await this.familyRepository.find({
+      order: { name: 'ASC' },
+    });
+
+    return buildExcelBuffer({
+      sheetName: 'Familles',
+      columns: [
+        { header: 'ID', key: 'id', width: 8 },
+        { header: 'Nom', key: 'name', width: 34 },
+        {
+          header: 'Date de création',
+          key: 'createdAt',
+          width: 20,
+          numFmt: EXCEL_DATE_FORMAT,
+        },
+        {
+          header: 'Date de modification',
+          key: 'updatedAt',
+          width: 20,
+          numFmt: EXCEL_DATE_FORMAT,
+        },
+      ],
+      rows: families.map((family) => ({
+        id: family.id,
+        name: family.name,
+        createdAt: family.createdAt,
+        updatedAt: family.updatedAt,
+      })),
+    });
   }
 
   async findOne(id: number): Promise<SuccessResponse<Family>> {

@@ -11,6 +11,22 @@ import {
   successResponse,
 } from '../common/utils/success-response';
 import { WebsocketService } from 'src/common/websocket/websocket.service';
+import { NotificationType } from './enums/notification-type.enum';
+
+export interface StockAlertPayload {
+  productId: number;
+  productName: string;
+  stock: number;
+  minimumStock: number;
+}
+
+export interface EventReminderPayload {
+  eventId: number;
+  eventName: string;
+  eventDate: string; // yyyy-MM-dd
+  daysRemaining: number;
+  message: string;
+}
 
 @Injectable()
 export class NotificationsService {
@@ -32,6 +48,50 @@ export class NotificationsService {
 
     this.websocketService.broadcast('notification', savedNotification);
     return successResponse(savedNotification, 'Notification créée avec succès');
+  }
+
+  /**
+   * Persists a stock alert notification and broadcasts a dedicated
+   * `stock-alert` WebSocket event so the frontend can show a toast with
+   * the product details. The realtime alert is sent even if persisting the
+   * notification fails.
+   */
+  async createStockAlert(payload: StockAlertPayload): Promise<void> {
+    const outOfStock = Number(payload.stock) <= 0;
+    const message = outOfStock
+      ? `Alerte stock épuisé : "${payload.productName}" est en rupture de stock (0 unité restante)`
+      : `Alerte stock : "${payload.productName}" a atteint ${payload.stock} unités (seuil minimum : ${payload.minimumStock})`;
+
+    let notificationId: number | undefined;
+
+    try {
+      const notification = await this.create({
+        message,
+        type: NotificationType.STOCK_ALERT,
+      });
+      notificationId = notification.data.id;
+    } catch {
+      // Persisting the notification must not prevent the realtime alert.
+    }
+
+    this.websocketService.broadcast('stock-alert', {
+      notificationId,
+      ...payload,
+      outOfStock,
+      message,
+    });
+  }
+
+  /**
+   * Persists an upcoming-event reminder and broadcasts it through the regular
+   * `notification` channel so every user sees it in the bell/feed and as a
+   * toast. Reminders are global (shared inbox) on purpose.
+   */
+  async createEventReminder(payload: EventReminderPayload): Promise<void> {
+    await this.create({
+      message: payload.message,
+      type: NotificationType.EVENT_REMINDER,
+    });
   }
 
   async markAllAsRead(

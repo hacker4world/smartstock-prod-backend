@@ -12,6 +12,10 @@ import {
   SuccessResponse,
   successResponse,
 } from '../common/utils/success-response';
+import {
+  buildExcelBuffer,
+  EXCEL_DATE_FORMAT,
+} from 'src/common/utils/excel-export';
 
 @Injectable()
 export class UnitService {
@@ -39,6 +43,39 @@ export class UnitService {
   async findAll(): Promise<SuccessResponse<Unit[]>> {
     const units = await this.unitRepository.find();
     return successResponse(units, 'Unités récupérées avec succès');
+  }
+
+  /** Builds an .xlsx workbook containing every unit. */
+  async exportToExcel(): Promise<Buffer> {
+    const units = await this.unitRepository.find({
+      order: { name: 'ASC' },
+    });
+
+    return buildExcelBuffer({
+      sheetName: 'Unités',
+      columns: [
+        { header: 'ID', key: 'id', width: 8 },
+        { header: 'Nom', key: 'name', width: 34 },
+        {
+          header: 'Date de création',
+          key: 'createdAt',
+          width: 20,
+          numFmt: EXCEL_DATE_FORMAT,
+        },
+        {
+          header: 'Date de modification',
+          key: 'updatedAt',
+          width: 20,
+          numFmt: EXCEL_DATE_FORMAT,
+        },
+      ],
+      rows: units.map((unit) => ({
+        id: unit.id,
+        name: unit.name,
+        createdAt: unit.createdAt,
+        updatedAt: unit.updatedAt,
+      })),
+    });
   }
 
   async findOne(id: number): Promise<SuccessResponse<Unit>> {

@@ -11,6 +11,10 @@ import {
   SuccessResponse,
   successResponse,
 } from '../common/utils/success-response';
+import {
+  buildExcelBuffer,
+  EXCEL_DATE_FORMAT,
+} from 'src/common/utils/excel-export';
 
 @Injectable()
 export class SubfamilyService {
@@ -47,6 +51,42 @@ export class SubfamilyService {
       relations: ['family', 'categories'],
     });
     return successResponse(subfamilies, 'Sous-familles récupérées avec succès');
+  }
+
+  /** Builds an .xlsx workbook containing every subfamily and its family. */
+  async exportToExcel(): Promise<Buffer> {
+    const subfamilies = await this.subfamilyRepository.find({
+      relations: ['family'],
+      order: { name: 'ASC' },
+    });
+
+    return buildExcelBuffer({
+      sheetName: 'Sous-familles',
+      columns: [
+        { header: 'ID', key: 'id', width: 8 },
+        { header: 'Nom', key: 'name', width: 34 },
+        { header: 'Famille', key: 'family', width: 30 },
+        {
+          header: 'Date de création',
+          key: 'createdAt',
+          width: 20,
+          numFmt: EXCEL_DATE_FORMAT,
+        },
+        {
+          header: 'Date de modification',
+          key: 'updatedAt',
+          width: 20,
+          numFmt: EXCEL_DATE_FORMAT,
+        },
+      ],
+      rows: subfamilies.map((subfamily) => ({
+        id: subfamily.id,
+        name: subfamily.name,
+        family: subfamily.family?.name ?? '',
+        createdAt: subfamily.createdAt,
+        updatedAt: subfamily.updatedAt,
+      })),
+    });
   }
 
   async findFiltered(listSubfamilyDto: ListSubfamilyDto): Promise<

@@ -490,24 +490,21 @@ export class ExportService {
         });
 
         if (product) {
-          product.stock = Number(product.stock) - Number(item.exitedStock);
+          const newStock = Number(product.stock) - Number(item.exitedStock);
+          const minimumStock = Number(product.minimumStock);
+
+          product.stock = newStock;
           await this.productRepository.save(product);
 
-          // Notify if stock reaches 0
-          if (Number(product.stock) === 0) {
+          // Alert when the confirmed export leaves the product out of stock
+          // or below its minimum threshold.
+          if (newStock <= 0 || newStock < minimumStock) {
             this.notificationsService
-              .create({
-                message: `Alerte stock épuisé : "${product.name}" est en rupture de stock (0 unité restante)`,
-                type: NotificationType.STOCK_ALERT,
-              })
-              .catch(() => {});
-          }
-          // Notify if stock falls below minimum threshold
-          else if (Number(product.stock) < Number(product.minimumStock)) {
-            this.notificationsService
-              .create({
-                message: `Alerte stock : "${product.name}" a atteint ${product.stock} unités (seuil minimum : ${product.minimumStock})`,
-                type: NotificationType.STOCK_ALERT,
+              .createStockAlert({
+                productId: product.id,
+                productName: product.name,
+                stock: newStock,
+                minimumStock,
               })
               .catch(() => {});
           }

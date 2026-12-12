@@ -7,6 +7,7 @@ import {
   Body,
   Param,
   ParseIntPipe,
+  StreamableFile,
   UseGuards,
 } from '@nestjs/common';
 import { CategoryService } from './category.service';
@@ -55,6 +56,19 @@ export class CategoryController {
     }>
   > {
     return this.categoryService.findFiltered(listCategoryDto);
+  }
+
+  @Get('export/excel')
+  @UseGuards(JwtAuthGuard)
+  async exportToExcel(): Promise<StreamableFile> {
+    const buffer = await this.categoryService.exportToExcel();
+    const date = new Date().toISOString().slice(0, 10);
+
+    return new StreamableFile(buffer, {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      disposition: `attachment; filename="categories-${date}.xlsx"`,
+      length: buffer.length,
+    });
   }
 
   @Get(':id')

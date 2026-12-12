@@ -7,6 +7,7 @@ import {
   Body,
   Param,
   ParseIntPipe,
+  StreamableFile,
   UseGuards,
 } from '@nestjs/common';
 import { FamilyService } from './family.service';
@@ -15,6 +16,7 @@ import * as updateFamilyDto_1 from './dto/update-family.dto';
 import { SuccessResponse } from '../common/utils/success-response';
 import { Family } from './entities/family.entity';
 import { PermissionsGuard } from 'src/common/guards/permissions.guard';
+import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
 import { RequirePermission } from 'src/common/decorators/require-permission.decorator';
 import { PermissionName } from 'src/roles-module/permission.enum';
 
@@ -34,6 +36,19 @@ export class FamilyController {
   @Get()
   findAll(): Promise<SuccessResponse<Family[]>> {
     return this.familyService.findAll();
+  }
+
+  @Get('export/excel')
+  @UseGuards(JwtAuthGuard)
+  async exportToExcel(): Promise<StreamableFile> {
+    const buffer = await this.familyService.exportToExcel();
+    const date = new Date().toISOString().slice(0, 10);
+
+    return new StreamableFile(buffer, {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      disposition: `attachment; filename="familles-${date}.xlsx"`,
+      length: buffer.length,
+    });
   }
 
   @Get(':id')

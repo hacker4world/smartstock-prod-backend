@@ -7,6 +7,7 @@ import {
   Body,
   Param,
   ParseIntPipe,
+  StreamableFile,
   UseGuards,
 } from '@nestjs/common';
 import { SubfamilyService } from './subfamily.service';
@@ -16,6 +17,7 @@ import { ListSubfamilyDto } from './dto/list-subfamily.dto';
 import { SuccessResponse } from '../common/utils/success-response';
 import { Subfamily } from './entities/subfamily.entity';
 import { PermissionsGuard } from 'src/common/guards/permissions.guard';
+import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
 import { RequirePermission } from 'src/common/decorators/require-permission.decorator';
 import { PermissionName } from 'src/roles-module/permission.enum';
 
@@ -48,6 +50,19 @@ export class SubfamilyController {
     }>
   > {
     return this.subfamilyService.findFiltered(listSubfamilyDto);
+  }
+
+  @Get('export/excel')
+  @UseGuards(JwtAuthGuard)
+  async exportToExcel(): Promise<StreamableFile> {
+    const buffer = await this.subfamilyService.exportToExcel();
+    const date = new Date().toISOString().slice(0, 10);
+
+    return new StreamableFile(buffer, {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      disposition: `attachment; filename="sous-familles-${date}.xlsx"`,
+      length: buffer.length,
+    });
   }
 
   @Get(':id')

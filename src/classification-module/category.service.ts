@@ -11,6 +11,10 @@ import {
   SuccessResponse,
   successResponse,
 } from '../common/utils/success-response';
+import {
+  buildExcelBuffer,
+  EXCEL_DATE_FORMAT,
+} from 'src/common/utils/excel-export';
 
 @Injectable()
 export class CategoryService {
@@ -47,6 +51,42 @@ export class CategoryService {
       relations: ['subfamily'],
     });
     return successResponse(categories, 'Catégories récupérées avec succès');
+  }
+
+  /** Builds an .xlsx workbook containing every category and its subfamily. */
+  async exportToExcel(): Promise<Buffer> {
+    const categories = await this.categoryRepository.find({
+      relations: ['subfamily'],
+      order: { name: 'ASC' },
+    });
+
+    return buildExcelBuffer({
+      sheetName: 'Catégories',
+      columns: [
+        { header: 'ID', key: 'id', width: 8 },
+        { header: 'Nom', key: 'name', width: 34 },
+        { header: 'Sous-famille', key: 'subfamily', width: 30 },
+        {
+          header: 'Date de création',
+          key: 'createdAt',
+          width: 20,
+          numFmt: EXCEL_DATE_FORMAT,
+        },
+        {
+          header: 'Date de modification',
+          key: 'updatedAt',
+          width: 20,
+          numFmt: EXCEL_DATE_FORMAT,
+        },
+      ],
+      rows: categories.map((category) => ({
+        id: category.id,
+        name: category.name,
+        subfamily: category.subfamily?.name ?? '',
+        createdAt: category.createdAt,
+        updatedAt: category.updatedAt,
+      })),
+    });
   }
 
   /**
