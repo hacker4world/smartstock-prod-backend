@@ -7,6 +7,7 @@ import {
   Body,
   Param,
   ParseIntPipe,
+  StreamableFile,
   UseGuards,
 } from '@nestjs/common';
 import { ProductService } from './product.service';
@@ -36,6 +37,19 @@ export class ProductController {
   @Get()
   findAll(): Promise<SuccessResponse<Product[]>> {
     return this.productService.findAll();
+  }
+
+  @Get('export/excel')
+  @UseGuards(JwtAuthGuard)
+  async exportToExcel(): Promise<StreamableFile> {
+    const buffer = await this.productService.exportToExcel();
+    const date = new Date().toISOString().slice(0, 10);
+
+    return new StreamableFile(buffer, {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      disposition: `attachment; filename="produits-${date}.xlsx"`,
+      length: buffer.length,
+    });
   }
 
   @Get('options')

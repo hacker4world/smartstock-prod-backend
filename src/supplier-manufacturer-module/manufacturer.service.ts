@@ -11,6 +11,10 @@ import {
   successResponse,
 } from '../common/utils/success-response';
 import { Import } from 'src/import-export-module/entities/import.entity';
+import {
+  buildExcelBuffer,
+  EXCEL_DATE_FORMAT,
+} from 'src/common/utils/excel-export';
 
 @Injectable()
 export class ManufacturerService {
@@ -36,6 +40,43 @@ export class ManufacturerService {
   async findAll(): Promise<SuccessResponse<Manufacturer[]>> {
     const manufacturers = await this.manufacturerRepository.find();
     return successResponse(manufacturers, 'Fabricants récupérés avec succès');
+  }
+
+  /** Builds an .xlsx workbook containing every manufacturer. */
+  async exportToExcel(): Promise<Buffer> {
+    const manufacturers = await this.manufacturerRepository.find({
+      order: { name: 'ASC' },
+    });
+
+    return buildExcelBuffer({
+      sheetName: 'Fabricants',
+      columns: [
+        { header: 'ID', key: 'id', width: 8 },
+        { header: 'Nom', key: 'name', width: 34 },
+        { header: 'Contact', key: 'contact', width: 28 },
+        { header: 'Adresse', key: 'address', width: 34 },
+        {
+          header: 'Date de création',
+          key: 'createdAt',
+          width: 20,
+          numFmt: EXCEL_DATE_FORMAT,
+        },
+        {
+          header: 'Date de modification',
+          key: 'updatedAt',
+          width: 20,
+          numFmt: EXCEL_DATE_FORMAT,
+        },
+      ],
+      rows: manufacturers.map((manufacturer) => ({
+        id: manufacturer.id,
+        name: manufacturer.name,
+        contact: manufacturer.contact ?? '',
+        address: manufacturer.address ?? '',
+        createdAt: manufacturer.createdAt,
+        updatedAt: manufacturer.updatedAt,
+      })),
+    });
   }
 
   /**

@@ -6,6 +6,7 @@ import {
   Body,
   Param,
   ParseIntPipe,
+  ForbiddenException,
   UseInterceptors,
   ClassSerializerInterceptor,
   Get,
@@ -116,14 +117,34 @@ export class AccountsController {
   update(
     @Param('id', ParseIntPipe) id: number,
     @Body() updateAccountDto: UpdateAccountDto,
+    @Req() req: Request,
   ): Promise<successResponse.SuccessResponse<Account>> {
+    const requester = req['user'] as Account;
+
+    // Even with UPDATE_CONFIRMED_ACCOUNT, an account may not edit itself.
+    if (requester.id === id) {
+      throw new ForbiddenException(
+        'Vous ne pouvez pas modifier les détails de votre propre compte.',
+      );
+    }
+
     return this.accountsService.update(id, updateAccountDto);
   }
 
   @Delete(':id')
+  @UseGuards(JwtAuthGuard)
   remove(
     @Param('id', ParseIntPipe) id: number,
+    @Req() req: Request,
   ): Promise<successResponse.SuccessResponse<null>> {
+    const requester = req['user'] as Account;
+
+    if (requester.id === id) {
+      throw new ForbiddenException(
+        'Vous ne pouvez pas supprimer votre propre compte.',
+      );
+    }
+
     return this.accountsService.remove(id);
   }
 

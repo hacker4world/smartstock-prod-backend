@@ -9,6 +9,7 @@ import {
   ParseIntPipe,
   Query,
   Req,
+  StreamableFile,
   UseGuards,
 } from '@nestjs/common';
 import { ConstructionSiteService } from './construction-site.service';
@@ -62,6 +63,19 @@ export class ConstructionSiteController {
     }>
   > {
     return this.constructionSiteService.findFiltered(listConstructionSiteDto);
+  }
+
+  @Get('export/excel')
+  @UseGuards(JwtAuthGuard)
+  async exportToExcel(): Promise<StreamableFile> {
+    const buffer = await this.constructionSiteService.exportToExcel();
+    const date = new Date().toISOString().slice(0, 10);
+
+    return new StreamableFile(buffer, {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      disposition: `attachment; filename="chantiers-${date}.xlsx"`,
+      length: buffer.length,
+    });
   }
 
   // ──────────────────────────────────────────────────────────────────────

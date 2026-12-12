@@ -2,6 +2,11 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ConfigService } from '@nestjs/config';
 import { Repository, ILike, LessThanOrEqual } from 'typeorm';
+import {
+  buildExcelBuffer,
+  EXCEL_DATE_FORMAT,
+  EXCEL_NUMBER_FORMAT,
+} from 'src/common/utils/excel-export';
 import { Product } from './entities/product.entity';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
@@ -48,6 +53,74 @@ export class ProductService {
       relations: RELATIONS,
     });
     return successResponse(products, 'Produits récupérés avec succès');
+  }
+
+  /**
+   * Builds an .xlsx workbook containing every product: all scalar columns
+   * plus the names of the related unit, warehouse (dépôt) and category.
+   *
+   * MySQL returns decimal columns as strings, so they are cast to numbers
+   * before writing: Excel would otherwise treat them as text and refuse to
+   * apply numeric formats or aggregations.
+   */
+  async exportToExcel(): Promise<Buffer> {
+    const products = await this.productRepository.find({
+      relations: ['unit', 'warehouse', 'category'],
+      order: { name: 'ASC' },
+    });
+
+    return buildExcelBuffer({
+      sheetName: 'Produits',
+      columns: [
+        { header: 'ID', key: 'id', width: 8 },
+        { header: 'Nom', key: 'name', width: 34 },
+        {
+          header: 'Stock',
+          key: 'stock',
+          width: 14,
+          numFmt: EXCEL_NUMBER_FORMAT,
+        },
+        {
+          header: 'Stock minimum',
+          key: 'minimumStock',
+          width: 16,
+          numFmt: EXCEL_NUMBER_FORMAT,
+        },
+        {
+          header: 'Prix moyen',
+          key: 'averagePrice',
+          width: 16,
+          numFmt: EXCEL_NUMBER_FORMAT,
+        },
+        { header: 'Unité', key: 'unit', width: 18 },
+        { header: 'Dépôt', key: 'warehouse', width: 22 },
+        { header: 'Catégorie', key: 'category', width: 22 },
+        {
+          header: 'Date de création',
+          key: 'createdAt',
+          width: 20,
+          numFmt: EXCEL_DATE_FORMAT,
+        },
+        {
+          header: 'Date de modification',
+          key: 'updatedAt',
+          width: 20,
+          numFmt: EXCEL_DATE_FORMAT,
+        },
+      ],
+      rows: products.map((product) => ({
+        id: product.id,
+        name: product.name,
+        stock: Number(product.stock),
+        minimumStock: Number(product.minimumStock),
+        averagePrice: Number(product.averagePrice),
+        unit: product.unit?.name ?? '',
+        warehouse: product.warehouse?.name ?? '',
+        category: product.category?.name ?? '',
+        createdAt: product.createdAt,
+        updatedAt: product.updatedAt,
+      })),
+    });
   }
 
   /**

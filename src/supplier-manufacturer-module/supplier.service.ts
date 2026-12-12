@@ -12,6 +12,10 @@ import {
 } from '../common/utils/success-response';
 import { Product } from 'src/product-module/entities/product.entity';
 import { Import } from 'src/import-export-module/entities/import.entity';
+import {
+  buildExcelBuffer,
+  EXCEL_DATE_FORMAT,
+} from 'src/common/utils/excel-export';
 
 @Injectable()
 export class SupplierService {
@@ -36,6 +40,41 @@ export class SupplierService {
   async findAll(): Promise<SuccessResponse<Supplier[]>> {
     const suppliers = await this.supplierRepository.find();
     return successResponse(suppliers, 'Fournisseurs récupérés avec succès');
+  }
+
+  /** Builds an .xlsx workbook containing every supplier. */
+  async exportToExcel(): Promise<Buffer> {
+    const suppliers = await this.supplierRepository.find({
+      order: { name: 'ASC' },
+    });
+
+    return buildExcelBuffer({
+      sheetName: 'Fournisseurs',
+      columns: [
+        { header: 'ID', key: 'id', width: 8 },
+        { header: 'Nom', key: 'name', width: 34 },
+        { header: 'Contact', key: 'contact', width: 28 },
+        {
+          header: 'Date de création',
+          key: 'createdAt',
+          width: 20,
+          numFmt: EXCEL_DATE_FORMAT,
+        },
+        {
+          header: 'Date de modification',
+          key: 'updatedAt',
+          width: 20,
+          numFmt: EXCEL_DATE_FORMAT,
+        },
+      ],
+      rows: suppliers.map((supplier) => ({
+        id: supplier.id,
+        name: supplier.name,
+        contact: supplier.contact ?? '',
+        createdAt: supplier.createdAt,
+        updatedAt: supplier.updatedAt,
+      })),
+    });
   }
 
   /**

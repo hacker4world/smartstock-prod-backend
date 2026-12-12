@@ -16,6 +16,10 @@ import {
 import { Export } from 'src/import-export-module/entities/export.entity';
 import { Return } from 'src/request-return-module/entities/return.entity';
 import { ProductRequest } from 'src/request-return-module/entities/request.entity';
+import {
+  buildExcelBuffer,
+  EXCEL_DATE_FORMAT,
+} from 'src/common/utils/excel-export';
 
 @Injectable()
 export class ConstructionSiteService {
@@ -59,6 +63,46 @@ export class ConstructionSiteService {
       relations: ['manager'],
     });
     return successResponse(sites, 'Chantiers récupérés avec succès');
+  }
+
+  /** Builds an .xlsx workbook containing every construction site. */
+  async exportToExcel(): Promise<Buffer> {
+    const sites = await this.constructionSiteRepository.find({
+      relations: ['manager'],
+      order: { name: 'ASC' },
+    });
+
+    return buildExcelBuffer({
+      sheetName: 'Chantiers',
+      columns: [
+        { header: 'ID', key: 'id', width: 8 },
+        { header: 'Nom', key: 'name', width: 34 },
+        { header: 'Adresse', key: 'address', width: 34 },
+        { header: 'Responsable', key: 'manager', width: 28 },
+        {
+          header: 'Date de création',
+          key: 'createdAt',
+          width: 20,
+          numFmt: EXCEL_DATE_FORMAT,
+        },
+        {
+          header: 'Date de modification',
+          key: 'updatedAt',
+          width: 20,
+          numFmt: EXCEL_DATE_FORMAT,
+        },
+      ],
+      rows: sites.map((site) => ({
+        id: site.id,
+        name: site.name,
+        address: site.address ?? '',
+        manager: site.manager
+          ? `${site.manager.firstname} ${site.manager.lastname}`.trim()
+          : '',
+        createdAt: site.createdAt,
+        updatedAt: site.updatedAt,
+      })),
+    });
   }
 
   async findFiltered(listConstructionSiteDto: ListConstructionSiteDto): Promise<
