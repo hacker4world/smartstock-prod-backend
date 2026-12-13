@@ -38,7 +38,9 @@ export class SupplierService {
   }
 
   async findAll(): Promise<SuccessResponse<Supplier[]>> {
-    const suppliers = await this.supplierRepository.find();
+    const suppliers = await this.supplierRepository.find({
+      order: { createdAt: 'DESC' },
+    });
     return successResponse(suppliers, 'Fournisseurs récupérés avec succès');
   }
 
@@ -131,6 +133,7 @@ export class SupplierService {
 
     const [items, total] = await this.supplierRepository.findAndCount({
       where,
+      order: { createdAt: 'DESC' },
       skip: (page - 1) * pageSize,
       take: pageSize,
     });

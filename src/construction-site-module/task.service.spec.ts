@@ -5,13 +5,20 @@ import { TaskService } from './task.service';
 import { Task, TaskStatus } from './entities/task.entity';
 import { ConstructionSite } from './entities/construction-site.entity';
 import { NotFoundException } from '@nestjs/common';
+import { NotificationsService } from '../notifications-module/notifications.service';
+import { NotificationType } from '../notifications-module/enums/notification-type.enum';
 
 describe('TaskService', () => {
   let service: TaskService;
   let taskRepository: jest.Mocked<Repository<Task>>;
   let constructionSiteRepository: jest.Mocked<Repository<ConstructionSite>>;
+  let notificationsService: { create: jest.Mock };
 
   beforeEach(async () => {
+    notificationsService = {
+      create: jest.fn().mockResolvedValue({}),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         TaskService,
@@ -22,6 +29,10 @@ describe('TaskService', () => {
         {
           provide: getRepositoryToken(ConstructionSite),
           useValue: { findOne: jest.fn() },
+        },
+        {
+          provide: NotificationsService,
+          useValue: notificationsService,
         },
       ],
     }).compile();
@@ -40,7 +51,7 @@ describe('TaskService', () => {
       );
     });
 
-    it('returns only the tasks of the requested site, ordered by deadline', async () => {
+    it('returns only the tasks of the requested site, ordered by creation date DESC', async () => {
       constructionSiteRepository.findOne.mockResolvedValue({
         id: 1,
       } as ConstructionSite);
@@ -56,7 +67,7 @@ describe('TaskService', () => {
       expect(result.data).toHaveLength(2);
       expect(taskRepository.find).toHaveBeenCalledWith({
         where: { constructionSiteId: 1 },
-        order: { deadline: 'ASC', id: 'DESC' },
+        order: { createdAt: 'DESC' },
       });
     });
 
@@ -86,6 +97,45 @@ describe('TaskService', () => {
       });
 
       expect(result.data.status).toBe(TaskStatus.IN_PROGRESS);
+      expect(notificationsService.create).not.toHaveBeenCalled();
+    });
+
+    it('creates a task-completed notification when transitioning to completed', async () => {
+      const task = {
+        id: 1,
+        name: 'Gros œuvre',
+        status: TaskStatus.IN_PROGRESS,
+        constructionSite: { id: 10, name: 'Chantier Nord' } as ConstructionSite,
+      } as Task;
+      taskRepository.findOne.mockResolvedValue(task);
+      taskRepository.save.mockResolvedValue({
+        ...task,
+        status: TaskStatus.COMPLETED,
+      } as Task);
+
+      const result = await service.updateStatus(1, {
+        status: TaskStatus.COMPLETED,
+      });
+
+      expect(result.data.status).toBe(TaskStatus.COMPLETED);
+      expect(notificationsService.create).toHaveBeenCalledWith({
+        message: 'La tâche "Gros œuvre" sur le chantier "Chantier Nord" a été marquée comme terminée',
+        type: NotificationType.TASK_COMPLETED,
+      });
+    });
+
+    it('does not send a duplicate notification if the task was already completed', async () => {
+      const task = {
+        id: 1,
+        name: 'Gros œuvre',
+        status: TaskStatus.COMPLETED,
+      } as Task;
+      taskRepository.findOne.mockResolvedValue(task);
+      taskRepository.save.mockResolvedValue(task);
+
+      await service.updateStatus(1, { status: TaskStatus.COMPLETED });
+
+      expect(notificationsService.create).not.toHaveBeenCalled();
     });
 
     it('throws when the task does not exist', async () => {

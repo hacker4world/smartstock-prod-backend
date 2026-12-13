@@ -42,7 +42,26 @@ async function bootstrap() {
     );
   } else {
     superAdminRole = existingRole;
-    console.log(`ℹ️  Role "Super admin" already exists.`);
+    const allPermissionNames = Object.values(PermissionName);
+    const existingPermissions = await permissionRepository.find({
+      where: { role: { id: superAdminRole.id } },
+    });
+    const existingNames = new Set(existingPermissions.map((p) => p.name));
+    const missingPermissions = allPermissionNames.filter(
+      (name) => !existingNames.has(name),
+    );
+
+    if (missingPermissions.length > 0) {
+      const permissionEntities = missingPermissions.map((name) =>
+        permissionRepository.create({ name, role: { id: superAdminRole.id } }),
+      );
+      await permissionRepository.save(permissionEntities);
+      console.log(
+        `✅ Added ${missingPermissions.length} missing permission(s) to "Super admin": ${missingPermissions.join(', ')}`,
+      );
+    } else {
+      console.log(`ℹ️  Role "Super admin" already exists with all permissions.`);
+    }
   }
 
   // 2. Create admin account if it doesn't exist

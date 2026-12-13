@@ -90,6 +90,26 @@ describe('ConstructionSiteService', () => {
 
       expect(result.data).toEqual([]);
     });
+
+    it('returns all construction sites when manageAll is true', async () => {
+      const allSites = [
+        { id: 1, name: 'Stade Rades', address: 'stade rades' },
+        { id: 2, name: 'Pont de Bizerte', address: 'bizerte' },
+        { id: 3, name: 'Metro Sfax', address: 'sfax' },
+      ] as ConstructionSite[];
+
+      constructionSiteRepository.find.mockResolvedValue(allSites);
+
+      const result = await service.findSitesByAccount(99, true);
+
+      expect(result.data).toHaveLength(3);
+      expect(result.data.map((s) => s.id)).toEqual([1, 2, 3]);
+      expect(constructionSiteRepository.find).toHaveBeenCalledWith({
+        relations: ['manager'],
+        order: { createdAt: 'DESC' },
+      });
+      expect(exportRepository.find).not.toHaveBeenCalled();
+    });
   });
 
   describe('findProductsBySite', () => {

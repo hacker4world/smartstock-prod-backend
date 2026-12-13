@@ -61,6 +61,7 @@ export class RolesService {
   async findAll(): Promise<SuccessResponse<Role[]>> {
     const roles = await this.roleRepository.find({
       relations: ['permissions'],
+      order: { createdAt: 'DESC' },
     });
     return successResponse(roles, 'Rôles récupérés avec succès');
   }

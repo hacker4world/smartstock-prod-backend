@@ -20,6 +20,11 @@ import {
 } from '../common/utils/success-response';
 import { NotificationsService } from 'src/notifications-module/notifications.service';
 import { NotificationType } from 'src/notifications-module/enums/notification-type.enum';
+import {
+  buildGroupedExcelBuffer,
+  EXCEL_DATE_FORMAT,
+  EXCEL_NUMBER_FORMAT,
+} from 'src/common/utils/excel-export';
 
 @Injectable()
 export class ImportService {
@@ -33,6 +38,93 @@ export class ImportService {
     private readonly configService: ConfigService,
     private readonly notificationsService: NotificationsService,
   ) {}
+
+  /** Builds a grouped .xlsx workbook containing every import and its product items. */
+  async exportToExcel(): Promise<Buffer> {
+    const imports = await this.importRepository.find({
+      relations: [
+        'supplier',
+        'manufacturer',
+        'account',
+        'importItems',
+        'importItems.product',
+      ],
+      order: { createdAt: 'DESC' },
+    });
+
+    return buildGroupedExcelBuffer({
+      sheetName: 'Entrées',
+      columns: [
+        { header: 'ID', key: 'id', width: 8 },
+        { header: 'Date', key: 'date', width: 18, numFmt: 'dd/mm/yyyy' },
+        { header: 'Statut', key: 'confirmed', width: 14 },
+        { header: 'Fournisseur', key: 'supplier', width: 24 },
+        { header: 'Fabricant', key: 'manufacturer', width: 24 },
+        { header: 'Compte', key: 'account', width: 22 },
+        { header: 'Observation', key: 'observation', width: 28 },
+        { header: 'Nb produits', key: 'itemCount', width: 12 },
+        { header: 'Produit', key: 'product', width: 32 },
+        {
+          header: 'Quantité entrée',
+          key: 'enteredStock',
+          width: 16,
+          numFmt: EXCEL_NUMBER_FORMAT,
+        },
+        {
+          header: 'Prix unitaire',
+          key: 'unitPrice',
+          width: 16,
+          numFmt: EXCEL_NUMBER_FORMAT,
+        },
+        {
+          header: 'Date de création',
+          key: 'createdAt',
+          width: 20,
+          numFmt: EXCEL_DATE_FORMAT,
+        },
+        {
+          header: 'Date de modification',
+          key: 'updatedAt',
+          width: 20,
+          numFmt: EXCEL_DATE_FORMAT,
+        },
+      ],
+      groups: imports.map((imp) => ({
+        row: {
+          id: imp.id,
+          date: imp.date ? new Date(imp.date) : '',
+          confirmed: imp.confirmed ? 'Confirmée' : 'En attente',
+          supplier: imp.supplier?.name ?? '',
+          manufacturer: imp.manufacturer?.name ?? '',
+          account: imp.account
+            ? `${imp.account.firstname} ${imp.account.lastname}`
+            : '',
+          observation: imp.observation ?? '',
+          itemCount: imp.importItems?.length ?? 0,
+          product: '',
+          enteredStock: '',
+          unitPrice: '',
+          createdAt: imp.createdAt,
+          updatedAt: imp.updatedAt,
+        },
+        children: (imp.importItems ?? []).map((item) => ({
+          id: '',
+          date: '',
+          confirmed: '',
+          supplier: '',
+          manufacturer: '',
+          account: '',
+          observation: '',
+          itemCount: '',
+          product: item.product?.name ?? '',
+          enteredStock: Number(item.enteredStock),
+          unitPrice: Number(item.unitPrice),
+          createdAt: '',
+          updatedAt: '',
+        })),
+      })),
+    });
+  }
 
   async create(
     createImportDto: CreateImportDto,

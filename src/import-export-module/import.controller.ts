@@ -8,6 +8,7 @@ import {
   Body,
   Param,
   ParseIntPipe,
+  StreamableFile,
   UseInterceptors,
   UploadedFiles,
   UseGuards,
@@ -21,6 +22,7 @@ import { SuccessResponse } from '../common/utils/success-response';
 import { Import } from './entities/import.entity';
 import { multerOptions } from '../common/multer/multer.config';
 import { PermissionsGuard } from 'src/common/guards/permissions.guard';
+import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
 import { RequirePermission } from 'src/common/decorators/require-permission.decorator';
 import { PermissionName } from 'src/roles-module/permission.enum';
 
@@ -48,6 +50,19 @@ export class ImportController {
   @Get()
   findAll(): Promise<SuccessResponse<Import[]>> {
     return this.importService.findAll();
+  }
+
+  @Get('export/excel')
+  @UseGuards(JwtAuthGuard)
+  async exportToExcel(): Promise<StreamableFile> {
+    const buffer = await this.importService.exportToExcel();
+    const date = new Date().toISOString().slice(0, 10);
+
+    return new StreamableFile(buffer, {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      disposition: `attachment; filename="entrees-${date}.xlsx"`,
+      length: buffer.length,
+    });
   }
 
   @Post('list')

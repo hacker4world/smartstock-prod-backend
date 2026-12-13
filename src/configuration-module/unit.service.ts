@@ -41,7 +41,9 @@ export class UnitService {
   }
 
   async findAll(): Promise<SuccessResponse<Unit[]>> {
-    const units = await this.unitRepository.find();
+    const units = await this.unitRepository.find({
+      order: { createdAt: 'DESC' },
+    });
     return successResponse(units, 'Unités récupérées avec succès');
   }
 

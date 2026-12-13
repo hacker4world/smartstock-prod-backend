@@ -29,7 +29,9 @@ export class WarehouseService {
   }
 
   async findAll(): Promise<SuccessResponse<Warehouse[]>> {
-    const warehouses = await this.warehouseRepository.find();
+    const warehouses = await this.warehouseRepository.find({
+      order: { createdAt: 'DESC' },
+    });
     return successResponse(warehouses, 'Entrepôts récupérés avec succès');
   }
 

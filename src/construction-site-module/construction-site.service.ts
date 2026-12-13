@@ -61,6 +61,7 @@ export class ConstructionSiteService {
   async findAll(): Promise<SuccessResponse<ConstructionSite[]>> {
     const sites = await this.constructionSiteRepository.find({
       relations: ['manager'],
+      order: { createdAt: 'DESC' },
     });
     return successResponse(sites, 'Chantiers récupérés avec succès');
   }
@@ -139,6 +140,7 @@ export class ConstructionSiteService {
     const [items, total] = await this.constructionSiteRepository.findAndCount({
       where,
       relations: ['manager'],
+      order: { createdAt: 'DESC' },
       skip: (page - 1) * pageSize,
       take: pageSize,
     });
@@ -212,6 +214,7 @@ export class ConstructionSiteService {
     const limit = pageSize || this.configService.get<number>('PAGE_SIZE', 10);
     const [items, total] = await this.exportRepository.findAndCount({
       where: { constructionSite: { id } },
+      order: { createdAt: 'DESC' },
       skip: (page - 1) * limit,
       take: limit,
     });
@@ -239,6 +242,7 @@ export class ConstructionSiteService {
     const limit = pageSize || this.configService.get<number>('PAGE_SIZE', 10);
     const [items, total] = await this.returnRepository.findAndCount({
       where: { constructionSite: { id } },
+      order: { createdAt: 'DESC' },
       skip: (page - 1) * limit,
       take: limit,
     });
@@ -266,6 +270,7 @@ export class ConstructionSiteService {
     const limit = pageSize || this.configService.get<number>('PAGE_SIZE', 10);
     const [items, total] = await this.productRequestRepository.findAndCount({
       where: { constructionSite: { id } },
+      order: { createdAt: 'DESC' },
       skip: (page - 1) * limit,
       take: limit,
     });
@@ -283,13 +288,26 @@ export class ConstructionSiteService {
   /**
    * Returns every construction site associated with the given account.
    *
-   * A site is associated with an account when the account is the site's
-   * manager, OR when the account created at least one export towards that
-   * site (exports created from a request keep the request's account).
+   * When `manageAll` is true (i.e. the account has the
+   * `MANAGE_ALL_CONSTRUCTION_SITES` permission), all construction sites are
+   * returned instead of only the ones the account manages or exported to.
+   *
+   * Otherwise, a site is associated with an account when the account is the
+   * site's manager, OR when the account created at least one export towards
+   * that site (exports created from a request keep the request's account).
    */
-  async findSitesByAccount(accountId: number): Promise<
-    SuccessResponse<ConstructionSite[]>
-  > {
+  async findSitesByAccount(
+    accountId: number,
+    manageAll = false,
+  ): Promise<SuccessResponse<ConstructionSite[]>> {
+    if (manageAll) {
+      const allSites = await this.constructionSiteRepository.find({
+        relations: ['manager'],
+        order: { createdAt: 'DESC' },
+      });
+      return successResponse(allSites, 'Chantiers récupérés avec succès');
+    }
+
     const [managedSites, exportSites] = await Promise.all([
       this.constructionSiteRepository.find({
         where: { manager: { id: accountId } },

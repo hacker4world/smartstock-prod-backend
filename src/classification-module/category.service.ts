@@ -49,6 +49,7 @@ export class CategoryService {
   async findAll(): Promise<SuccessResponse<Category[]>> {
     const categories = await this.categoryRepository.find({
       relations: ['subfamily'],
+      order: { createdAt: 'DESC' },
     });
     return successResponse(categories, 'Catégories récupérées avec succès');
   }
@@ -147,6 +148,7 @@ export class CategoryService {
     const [items, total] = await this.categoryRepository.findAndCount({
       where,
       relations: ['subfamily'],
+      order: { createdAt: 'DESC' },
       skip: (page - 1) * pageSize,
       take: pageSize,
     });

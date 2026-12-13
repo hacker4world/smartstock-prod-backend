@@ -19,6 +19,17 @@ export interface ExcelExportOptions {
   rows: Record<string, unknown>[];
 }
 
+export interface ExcelGroupedRow {
+  row: Record<string, unknown>;
+  children?: Record<string, unknown>[];
+}
+
+export interface ExcelGroupedExportOptions {
+  sheetName: string;
+  columns: ExcelColumn[];
+  groups: ExcelGroupedRow[];
+}
+
 /**
  * Builds a styled single-sheet .xlsx workbook and returns it as a Buffer.
  *
@@ -46,6 +57,65 @@ export async function buildExcelBuffer({
   sheet.addRows(rows);
 
   styleSheet(sheet, columns);
+
+  const buffer = await workbook.xlsx.writeBuffer();
+  return Buffer.from(buffer);
+}
+
+/**
+ * Builds a styled single-sheet .xlsx workbook with collapsible Excel row
+ * grouping (`outlineLevel = 1` on each child row, summary row above).
+ */
+export async function buildGroupedExcelBuffer({
+  sheetName,
+  columns,
+  groups,
+}: ExcelGroupedExportOptions): Promise<Buffer> {
+  const workbook = new Workbook();
+  workbook.creator = 'SmartStock';
+  workbook.created = new Date();
+
+  const sheet = workbook.addWorksheet(sheetName, {
+    views: [{ state: 'frozen', ySplit: 1 }],
+  });
+
+  // Put the +/- collapse button on the parent row above its grouped children.
+  sheet.properties.outlineProperties = {
+    summaryBelow: false,
+    summaryRight: false,
+  };
+
+  sheet.columns = columns.map(({ header, key, width }) => ({
+    header,
+    key,
+    width,
+  }));
+
+  const parentRowNumbers = new Set<number>();
+
+  for (const group of groups) {
+    const parentRow = sheet.addRow(group.row);
+    parentRowNumbers.add(parentRow.number);
+
+    for (const child of group.children ?? []) {
+      const childRow = sheet.addRow(child);
+      childRow.outlineLevel = 1;
+    }
+  }
+
+  styleSheet(sheet, columns);
+
+  for (const rowNumber of parentRowNumbers) {
+    const parentRow = sheet.getRow(rowNumber);
+    parentRow.eachCell({ includeEmpty: true }, (cell) => {
+      cell.font = { bold: true };
+      cell.fill = {
+        type: 'pattern',
+        pattern: 'solid',
+        fgColor: { argb: 'FFF3F6FA' },
+      };
+    });
+  }
 
   const buffer = await workbook.xlsx.writeBuffer();
   return Buffer.from(buffer);

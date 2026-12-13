@@ -11,9 +11,13 @@ import { Export } from 'src/import-export-module/entities/export.entity';
 import { Return } from 'src/request-return-module/entities/return.entity';
 import { ProductRequest } from 'src/request-return-module/entities/request.entity';
 import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
+import { NotificationsModule } from 'src/notifications-module/notifications.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([ConstructionSite, Account, ProductRequest, Export, Return, Task])],
+  imports: [
+    TypeOrmModule.forFeature([ConstructionSite, Account, ProductRequest, Export, Return, Task]),
+    NotificationsModule,
+  ],
   controllers: [ConstructionSiteController, TaskController],
   providers: [ConstructionSiteService, TaskService, JwtAuthGuard],
   exports: [ConstructionSiteService],

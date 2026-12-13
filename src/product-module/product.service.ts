@@ -51,6 +51,7 @@ export class ProductService {
   async findAll(): Promise<SuccessResponse<Product[]>> {
     const products = await this.productRepository.find({
       relations: RELATIONS,
+      order: { createdAt: 'DESC' },
     });
     return successResponse(products, 'Produits récupérés avec succès');
   }
@@ -167,6 +168,7 @@ export class ProductService {
       .leftJoinAndSelect('product.warehouse', 'warehouse')
       .leftJoinAndSelect('product.category', 'category')
       .leftJoinAndSelect('product.suppliers', 'suppliers')
+      .orderBy('product.createdAt', 'DESC')
       .skip((page - 1) * pageSize)
       .take(pageSize);
 

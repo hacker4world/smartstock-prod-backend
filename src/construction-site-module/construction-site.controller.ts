@@ -94,7 +94,14 @@ export class ConstructionSiteController {
     @Req() req: Request,
   ): Promise<SuccessResponse<ConstructionSite[]>> {
     const account = req['user'] as Account;
-    return this.constructionSiteService.findSitesByAccount(account.id);
+    const canManageAll =
+      account.role?.permissions?.some(
+        (p) => p.name === PermissionName.MANAGE_ALL_CONSTRUCTION_SITES,
+      ) ?? false;
+    return this.constructionSiteService.findSitesByAccount(
+      account.id,
+      canManageAll,
+    );
   }
 
   /**

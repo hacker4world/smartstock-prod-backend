@@ -36,6 +36,11 @@ import {
 import { ExportItem } from 'src/import-export-module/entities/export-item.entity';
 import { TurnProductRequestIntoExportDto } from './dto/turn-product-request-into-export.dto';
 import { PdfGenerationService } from 'src/common/document-generation/document-generation.service';
+import {
+  buildGroupedExcelBuffer,
+  EXCEL_DATE_FORMAT,
+  EXCEL_NUMBER_FORMAT,
+} from 'src/common/utils/excel-export';
 
 @Injectable()
 export class RequestService {
@@ -59,6 +64,81 @@ export class RequestService {
     private readonly exportItemRepository: Repository<ExportItem>,
     private readonly documentService: PdfGenerationService,
   ) {}
+
+  /** Builds a grouped .xlsx workbook containing every request and its product items. */
+  async exportToExcel(): Promise<Buffer> {
+    const requests = await this.requestRepository.find({
+      relations: [
+        'constructionSite',
+        'account',
+        'requestItems',
+        'requestItems.product',
+      ],
+      order: { createdAt: 'DESC' },
+    });
+
+    return buildGroupedExcelBuffer({
+      sheetName: 'Demandes',
+      columns: [
+        { header: 'ID', key: 'id', width: 8 },
+        { header: 'Date', key: 'date', width: 18, numFmt: 'dd/mm/yyyy' },
+        { header: 'Statut', key: 'confirmed', width: 14 },
+        { header: 'Chantier', key: 'constructionSite', width: 24 },
+        { header: 'Compte', key: 'account', width: 22 },
+        { header: 'Observation', key: 'observation', width: 28 },
+        { header: 'Nb produits', key: 'itemCount', width: 12 },
+        { header: 'Produit', key: 'product', width: 32 },
+        {
+          header: 'Quantité demandée',
+          key: 'requestedStock',
+          width: 18,
+          numFmt: EXCEL_NUMBER_FORMAT,
+        },
+        {
+          header: 'Date de création',
+          key: 'createdAt',
+          width: 20,
+          numFmt: EXCEL_DATE_FORMAT,
+        },
+        {
+          header: 'Date de modification',
+          key: 'updatedAt',
+          width: 20,
+          numFmt: EXCEL_DATE_FORMAT,
+        },
+      ],
+      groups: requests.map((req) => ({
+        row: {
+          id: req.id,
+          date: req.date ? new Date(req.date) : '',
+          confirmed: req.confirmed ? 'Confirmée' : 'En attente',
+          constructionSite: req.constructionSite?.name ?? '',
+          account: req.account
+            ? `${req.account.firstname} ${req.account.lastname}`
+            : '',
+          observation: req.observation ?? '',
+          itemCount: req.requestItems?.length ?? 0,
+          product: '',
+          requestedStock: '',
+          createdAt: req.createdAt,
+          updatedAt: req.updatedAt,
+        },
+        children: (req.requestItems ?? []).map((item) => ({
+          id: '',
+          date: '',
+          confirmed: '',
+          constructionSite: '',
+          account: '',
+          observation: '',
+          itemCount: '',
+          product: item.product?.name ?? '',
+          requestedStock: Number(item.requestedStock),
+          createdAt: '',
+          updatedAt: '',
+        })),
+      })),
+    });
+  }
 
   async create(
     createDto: CreateProductRequestDto,

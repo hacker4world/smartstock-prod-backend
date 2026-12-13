@@ -31,6 +31,11 @@ import { Account } from 'src/accounts-module/entities/account.entity';
 import { NotificationsService } from 'src/notifications-module/notifications.service';
 import { NotificationType } from 'src/notifications-module/enums/notification-type.enum';
 import { PdfGenerationService } from 'src/common/document-generation/document-generation.service';
+import {
+  buildGroupedExcelBuffer,
+  EXCEL_DATE_FORMAT,
+  EXCEL_NUMBER_FORMAT,
+} from 'src/common/utils/excel-export';
 
 @Injectable()
 export class ExportService {
@@ -51,6 +56,127 @@ export class ExportService {
     private readonly notificationsService: NotificationsService,
     private readonly documentService: PdfGenerationService,
   ) {}
+
+  /** Builds a grouped .xlsx workbook containing every export and its product items. */
+  async exportToExcel(): Promise<Buffer> {
+    const exports = await this.exportRepository.find({
+      relations: [
+        'warehouse',
+        'constructionSite',
+        'account',
+        'exportItems',
+        'exportItems.product',
+      ],
+      order: { createdAt: 'DESC' },
+    });
+
+    const exportTypeLabels: Record<ExportType, string> = {
+      [ExportType.TO_WAREHOUSE]: 'Vers dépôt',
+      [ExportType.TO_CONSTRUCTION_SITE]: 'Vers chantier',
+      [ExportType.EXTERNAL]: 'Externe',
+    };
+
+    return buildGroupedExcelBuffer({
+      sheetName: 'Sorties',
+      columns: [
+        { header: 'ID', key: 'id', width: 8 },
+        { header: 'Date', key: 'date', width: 18, numFmt: 'dd/mm/yyyy' },
+        { header: 'Statut', key: 'confirmed', width: 14 },
+        { header: 'Type', key: 'exportType', width: 16 },
+        { header: 'Dépôt', key: 'warehouse', width: 22 },
+        { header: 'Chantier', key: 'constructionSite', width: 24 },
+        { header: 'Entreprise', key: 'entrepriseName', width: 22 },
+        { header: 'Client', key: 'clientName', width: 22 },
+        { header: 'Matricule fiscale', key: 'matriculeFiscale', width: 20 },
+        { header: 'Adresse', key: 'address', width: 26 },
+        { header: 'Avec transporteur', key: 'withTransporter', width: 18 },
+        { header: 'Transporteur', key: 'transporterName', width: 22 },
+        {
+          header: 'Matricule transporteur',
+          key: 'transporterMatricule',
+          width: 22,
+        },
+        { header: 'Compte', key: 'account', width: 22 },
+        { header: 'Observation', key: 'observation', width: 28 },
+        { header: 'Nb produits', key: 'itemCount', width: 12 },
+        { header: 'Produit', key: 'product', width: 32 },
+        {
+          header: 'Quantité sortie',
+          key: 'exitedStock',
+          width: 16,
+          numFmt: EXCEL_NUMBER_FORMAT,
+        },
+        {
+          header: 'Prix unitaire',
+          key: 'unitPrice',
+          width: 16,
+          numFmt: EXCEL_NUMBER_FORMAT,
+        },
+        {
+          header: 'Date de création',
+          key: 'createdAt',
+          width: 20,
+          numFmt: EXCEL_DATE_FORMAT,
+        },
+        {
+          header: 'Date de modification',
+          key: 'updatedAt',
+          width: 20,
+          numFmt: EXCEL_DATE_FORMAT,
+        },
+      ],
+      groups: exports.map((exp) => ({
+        row: {
+          id: exp.id,
+          date: exp.date ? new Date(exp.date) : '',
+          confirmed: exp.confirmed ? 'Confirmée' : 'En attente',
+          exportType: exportTypeLabels[exp.exportType] ?? exp.exportType ?? '',
+          warehouse: exp.warehouse?.name ?? '',
+          constructionSite: exp.constructionSite?.name ?? '',
+          entrepriseName: exp.entrepriseName ?? '',
+          clientName: exp.clientName ?? '',
+          matriculeFiscale: exp.matriculeFiscale ?? '',
+          address: exp.address ?? '',
+          withTransporter: exp.withTransporter ? 'Oui' : 'Non',
+          transporterName: exp.transporterName ?? '',
+          transporterMatricule: exp.transporterMatricule ?? '',
+          account: exp.account
+            ? `${exp.account.firstname} ${exp.account.lastname}`
+            : '',
+          observation: exp.observation ?? '',
+          itemCount: exp.exportItems?.length ?? 0,
+          product: '',
+          exitedStock: '',
+          unitPrice: '',
+          createdAt: exp.createdAt,
+          updatedAt: exp.updatedAt,
+        },
+        children: (exp.exportItems ?? []).map((item) => ({
+          id: '',
+          date: '',
+          confirmed: '',
+          exportType: '',
+          warehouse: '',
+          constructionSite: '',
+          entrepriseName: '',
+          clientName: '',
+          matriculeFiscale: '',
+          address: '',
+          withTransporter: '',
+          transporterName: '',
+          transporterMatricule: '',
+          account: '',
+          observation: '',
+          itemCount: '',
+          product: item.product?.name ?? '',
+          exitedStock: Number(item.exitedStock),
+          unitPrice: Number(item.unitPrice),
+          createdAt: '',
+          updatedAt: '',
+        })),
+      })),
+    });
+  }
 
   async create(
     createExportDto: CreateExportDto,

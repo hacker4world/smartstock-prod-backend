@@ -10,6 +10,7 @@ import {
   Query,
   Req,
   ParseIntPipe,
+  StreamableFile,
   UseGuards,
 } from '@nestjs/common';
 import { RequestService } from './request.service';
@@ -69,6 +70,19 @@ export class ProductRequestController {
     }>
   > {
     return this.productRequestService.findFiltered(listDto);
+  }
+
+  @Get('export/excel')
+  @UseGuards(JwtAuthGuard)
+  async exportToExcel(): Promise<StreamableFile> {
+    const buffer = await this.productRequestService.exportToExcel();
+    const date = new Date().toISOString().slice(0, 10);
+
+    return new StreamableFile(buffer, {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      disposition: `attachment; filename="demandes-${date}.xlsx"`,
+      length: buffer.length,
+    });
   }
 
   /**

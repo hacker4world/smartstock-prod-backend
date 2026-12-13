@@ -7,6 +7,7 @@ import {
   Body,
   Param,
   ParseIntPipe,
+  StreamableFile,
   UseGuards,
 } from '@nestjs/common';
 import { ExportService } from './export.service';
@@ -16,6 +17,7 @@ import { ListExportDto } from './dto/list-export.dto';
 import { SuccessResponse } from '../common/utils/success-response';
 import { Export } from './entities/export.entity';
 import { PermissionsGuard } from 'src/common/guards/permissions.guard';
+import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
 import { RequirePermission } from 'src/common/decorators/require-permission.decorator';
 import { PermissionName } from 'src/roles-module/permission.enum';
 
@@ -35,6 +37,19 @@ export class ExportController {
   @Get()
   findAll(): Promise<SuccessResponse<Export[]>> {
     return this.exportService.findAll();
+  }
+
+  @Get('export/excel')
+  @UseGuards(JwtAuthGuard)
+  async exportToExcel(): Promise<StreamableFile> {
+    const buffer = await this.exportService.exportToExcel();
+    const date = new Date().toISOString().slice(0, 10);
+
+    return new StreamableFile(buffer, {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      disposition: `attachment; filename="sorties-${date}.xlsx"`,
+      length: buffer.length,
+    });
   }
 
   @Post('list')

@@ -49,6 +49,7 @@ export class SubfamilyService {
   async findAll(): Promise<SuccessResponse<Subfamily[]>> {
     const subfamilies = await this.subfamilyRepository.find({
       relations: ['family', 'categories'],
+      order: { createdAt: 'DESC' },
     });
     return successResponse(subfamilies, 'Sous-familles récupérées avec succès');
   }
@@ -120,6 +121,7 @@ export class SubfamilyService {
     const [items, total] = await this.subfamilyRepository.findAndCount({
       where,
       relations: ['family', 'categories'],
+      order: { createdAt: 'DESC' },
       skip: (page - 1) * pageSize,
       take: pageSize,
     });

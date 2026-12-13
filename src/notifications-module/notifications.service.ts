@@ -1,10 +1,11 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ConfigService } from '@nestjs/config';
-import { Repository, Between } from 'typeorm';
+import { Repository, In } from 'typeorm';
 import { Notification } from './entities/notification.entity';
+import { NotificationSeen } from './entities/notification-seen.entity';
 import { CreateNotificationDto } from './dto/create-notification.dto';
-import { MarkAllReadDto } from './dto/mark-all-read.dto';
+import { MarkSeenDto } from './dto/mark-seen.dto';
 import { ListNotificationDto } from './dto/list-notification.dto';
 import {
   SuccessResponse,
@@ -28,11 +29,22 @@ export interface EventReminderPayload {
   message: string;
 }
 
+/** A notification decorated with the seen state of the requesting account. */
+export interface NotificationWithSeen {
+  id: number;
+  date: Date;
+  message: string;
+  type: NotificationType;
+  isSeen: boolean;
+}
+
 @Injectable()
 export class NotificationsService {
   constructor(
     @InjectRepository(Notification)
     private readonly notificationRepository: Repository<Notification>,
+    @InjectRepository(NotificationSeen)
+    private readonly notificationSeenRepository: Repository<NotificationSeen>,
     private readonly configService: ConfigService,
     private readonly websocketService: WebsocketService,
   ) {}
@@ -94,42 +106,116 @@ export class NotificationsService {
     });
   }
 
-  async markAllAsRead(
-    markAllReadDto: MarkAllReadDto,
-  ): Promise<SuccessResponse<null>> {
-    await this.notificationRepository.update(
-      { type: markAllReadDto.type, isRead: false },
-      { isRead: true },
-    );
+  /**
+   * Notifications the given account has not seen yet. Used right after login
+   * so badges include everything that happened while the user was away.
+   * Notifications sent before the account existed are ignored so new users do
+   * not get flooded with history.
+   */
+  async findUnseenForUser(
+    accountId: number,
+    accountCreatedAt?: Date | string | null,
+  ): Promise<SuccessResponse<{ items: NotificationWithSeen[] }>> {
+    const query = this.notificationRepository
+      .createQueryBuilder('notification')
+      .leftJoin(
+        NotificationSeen,
+        'seen',
+        'seen.notificationId = notification.id AND seen.accountId = :accountId',
+        { accountId },
+      )
+      .where('seen.notificationId IS NULL');
+
+    const since = accountCreatedAt ? new Date(accountCreatedAt) : null;
+    if (since && !Number.isNaN(since.getTime())) {
+      query.andWhere('notification.date >= :since', { since });
+    }
+
+    const notifications = await query
+      .orderBy('notification.date', 'DESC')
+      .getMany();
+
     return successResponse(
-      null,
-      'Toutes les notifications de ce type ont été marquées comme lues',
+      { items: notifications.map((n) => this.withSeen(n, false)) },
+      'Notifications non lues récupérées avec succès',
     );
   }
 
-  async markOneAsRead(id: number): Promise<SuccessResponse<Notification>> {
+  async markAllAsSeen(
+    accountId: number,
+    markSeenDto: MarkSeenDto,
+  ): Promise<SuccessResponse<null>> {
+    const query = this.notificationRepository
+      .createQueryBuilder('notification')
+      .select('notification.id', 'id')
+      .leftJoin(
+        NotificationSeen,
+        'seen',
+        'seen.notificationId = notification.id AND seen.accountId = :accountId',
+        { accountId },
+      )
+      .where('seen.notificationId IS NULL');
+
+    if (markSeenDto.type) {
+      query.andWhere('notification.type = :type', {
+        type: markSeenDto.type,
+      });
+    }
+
+    const unseen = await query.getRawMany<{ id: number }>();
+
+    if (unseen.length > 0) {
+      await this.notificationSeenRepository
+        .createQueryBuilder()
+        .insert()
+        .into(NotificationSeen)
+        .values(
+          unseen.map(({ id }) => ({
+            notificationId: id,
+            accountId,
+          })),
+        )
+        .orIgnore()
+        .execute();
+    }
+
+    return successResponse(
+      null,
+      markSeenDto.type
+        ? 'Toutes les notifications de ce type ont été marquées comme lues'
+        : 'Toutes les notifications ont été marquées comme lues',
+    );
+  }
+
+  async markOneAsSeen(
+    id: number,
+    accountId: number,
+  ): Promise<SuccessResponse<NotificationWithSeen>> {
     const notification = await this.notificationRepository.findOne({
       where: { id },
     });
     if (!notification) {
       throw new NotFoundException(`Notification avec l'ID ${id} introuvable`);
     }
-    notification.isRead = true;
-    const updatedNotification =
-      await this.notificationRepository.save(notification);
+
+    await this.notificationSeenRepository
+      .createQueryBuilder()
+      .insert()
+      .into(NotificationSeen)
+      .values({ notificationId: id, accountId })
+      .orIgnore()
+      .execute();
+
     return successResponse(
-      updatedNotification,
+      this.withSeen(notification, true),
       'Notification marquée comme lue',
     );
   }
 
-  async findFiltered(listNotificationDto: ListNotificationDto): Promise<
-    SuccessResponse<{
-      items: Notification[];
-      
-    }>
-  > {
-
+  async findFiltered(
+    listNotificationDto: ListNotificationDto,
+    accountId: number,
+  ): Promise<SuccessResponse<{ items: NotificationWithSeen[] }>> {
     const where: any = {};
 
     // Filter by type (exact match)
@@ -137,17 +223,52 @@ export class NotificationsService {
       where.type = listNotificationDto.type;
     }
 
-    // Filter by exact date (YYYY-MM-DD) — match the full day range
-    
-
     const notifications = await this.notificationRepository.find({
       where,
       order: { date: 'DESC' },
     });
 
+    const seenIds = await this.findSeenIds(
+      accountId,
+      notifications.map((n) => n.id),
+    );
+
     return successResponse(
-      { items: notifications },
+      {
+        items: notifications.map((n) => this.withSeen(n, seenIds.has(n.id))),
+      },
       'Notifications récupérées avec succès',
     );
+  }
+
+  /** Returns the ids of the given notifications that the account has seen. */
+  private async findSeenIds(
+    accountId: number,
+    notificationIds: number[],
+  ): Promise<Set<number>> {
+    if (notificationIds.length === 0) return new Set();
+
+    const rows = await this.notificationSeenRepository.find({
+      where: {
+        accountId,
+        notificationId: In(notificationIds),
+      },
+      select: ['notificationId'],
+    });
+
+    return new Set(rows.map((row) => row.notificationId));
+  }
+
+  private withSeen(
+    notification: Notification,
+    isSeen: boolean,
+  ): NotificationWithSeen {
+    return {
+      id: notification.id,
+      date: notification.date,
+      message: notification.message,
+      type: notification.type,
+      isSeen,
+    };
   }
 }

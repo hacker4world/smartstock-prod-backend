@@ -3,8 +3,10 @@ import {
   PrimaryGeneratedColumn,
   Column,
   CreateDateColumn,
+  OneToMany,
 } from 'typeorm';
 import { NotificationType } from '../enums/notification-type.enum';
+import { NotificationSeen } from './notification-seen.entity';
 
 @Entity('notifications')
 export class Notification {
@@ -20,6 +22,7 @@ export class Notification {
   @Column({ type: 'enum', enum: NotificationType })
   type: NotificationType;
 
-  @Column({ type: 'boolean', default: false })
-  isRead: boolean;
+  /** Every account that has already seen this notification. */
+  @OneToMany(() => NotificationSeen, (seen) => seen.notification)
+  seenBy: NotificationSeen[];
 }

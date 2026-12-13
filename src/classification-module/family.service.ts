@@ -31,6 +31,7 @@ export class FamilyService {
   async findAll(): Promise<SuccessResponse<Family[]>> {
     const families = await this.familyRepository.find({
       relations: ['subfamilies'],
+      order: { createdAt: 'DESC' },
     });
     return successResponse(families, 'Familles récupérées avec succès');
   }

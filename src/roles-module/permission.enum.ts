@@ -127,4 +127,5 @@ export enum PermissionName {
 
   // ── NEW: Mobile app ──
   ACCESS_MOBILE_APP = 'ACCESS_MOBILE_APP',
+  MANAGE_ALL_CONSTRUCTION_SITES = 'MANAGE_ALL_CONSTRUCTION_SITES',
 }

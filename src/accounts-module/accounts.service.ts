@@ -27,6 +27,11 @@ import { Import } from 'src/import-export-module/entities/import.entity';
 import { ProductRequest } from 'src/request-return-module/entities/request.entity';
 import { Return } from 'src/request-return-module/entities/return.entity';
 import { Role } from '../roles-module/entities/Role.entity';
+import {
+  AccountActivityType,
+} from './dto/account-activity-query.dto';
+
+type AccountActivityCounts = Record<AccountActivityType, number>;
 
 @Injectable()
 export class AccountsService {
@@ -50,48 +55,92 @@ export class AccountsService {
     private readonly notificationsService: NotificationsService,
   ) {}
 
-  async getAccountActivity(id: number): Promise<
+  async getAccountActivity(
+    id: number,
+    type?: AccountActivityType,
+  ): Promise<
     SuccessResponse<{
       imports: Import[];
       exports: Export[];
       requests: ProductRequest[];
       returns: Return[];
       constructionSites: ConstructionSite[];
+      counts: AccountActivityCounts;
     }>
   > {
     await this.getAccountById(id);
 
-    const [imports, exports, requests, returns, constructionSites] =
-      await Promise.all([
-        this.importRepository.find({
-          where: { account: { id } },
-          order: { createdAt: 'DESC' },
-          take: 10,
-        }),
-        this.exportRepository.find({
-          where: { account: { id } },
-          order: { createdAt: 'DESC' },
-          take: 10,
-        }),
-        this.requestRepository.find({
-          where: { account: { id } },
-          order: { createdAt: 'DESC' },
-          take: 10,
-        }),
-        this.returnRepository.find({
-          where: { account: { id } },
-          order: { createdAt: 'DESC' },
-          take: 10,
-        }),
-        this.constructionSiteRepository.find({
-          where: { manager: { id } },
-          order: { createdAt: 'DESC' },
-          take: 10,
-        }),
-      ]);
+    const wants = (target: AccountActivityType) => !type || type === target;
+
+    const [
+      imports,
+      exports,
+      requests,
+      returns,
+      constructionSites,
+      importCount,
+      exportCount,
+      requestCount,
+      returnCount,
+      constructionSiteCount,
+    ] = await Promise.all([
+      wants('imports')
+        ? this.importRepository.find({
+            where: { account: { id } },
+            order: { createdAt: 'DESC' },
+            take: 10,
+          })
+        : Promise.resolve([] as Import[]),
+      wants('exports')
+        ? this.exportRepository.find({
+            where: { account: { id } },
+            order: { createdAt: 'DESC' },
+            take: 10,
+          })
+        : Promise.resolve([] as Export[]),
+      wants('requests')
+        ? this.requestRepository.find({
+            where: { account: { id } },
+            order: { createdAt: 'DESC' },
+            take: 10,
+          })
+        : Promise.resolve([] as ProductRequest[]),
+      wants('returns')
+        ? this.returnRepository.find({
+            where: { account: { id } },
+            order: { createdAt: 'DESC' },
+            take: 10,
+          })
+        : Promise.resolve([] as Return[]),
+      wants('constructionSites')
+        ? this.constructionSiteRepository.find({
+            where: { manager: { id } },
+            order: { createdAt: 'DESC' },
+            take: 10,
+          })
+        : Promise.resolve([] as ConstructionSite[]),
+      this.importRepository.count({ where: { account: { id } } }),
+      this.exportRepository.count({ where: { account: { id } } }),
+      this.requestRepository.count({ where: { account: { id } } }),
+      this.returnRepository.count({ where: { account: { id } } }),
+      this.constructionSiteRepository.count({ where: { manager: { id } } }),
+    ]);
 
     return successResponse(
-      { imports, exports, requests, returns, constructionSites },
+      {
+        imports,
+        exports,
+        requests,
+        returns,
+        constructionSites,
+        counts: {
+          imports: importCount,
+          exports: exportCount,
+          requests: requestCount,
+          returns: returnCount,
+          constructionSites: constructionSiteCount,
+        },
+      },
       'Activité du compte récupérée avec succès',
     );
   }
@@ -177,7 +226,10 @@ export class AccountsService {
     return successResponse(fullAccount!, 'Compte créé avec succès');
   }
 
-  async findFiltered(listAccountDto: ListAccountDto): Promise<
+  async findFiltered(
+    listAccountDto: ListAccountDto,
+    currentAccountId?: number,
+  ): Promise<
     SuccessResponse<{
       items: Account[];
       total: number;
@@ -193,32 +245,53 @@ export class AccountsService {
       pageSize = maxPageSize;
     }
 
-    const where: any = {};
+    const query = this.accountRepository
+      .createQueryBuilder('account')
+      .leftJoinAndSelect('account.role', 'role')
+      .skip((page - 1) * pageSize)
+      .take(pageSize);
 
-    if (listAccountDto.filters) {
-      if (listAccountDto.filters.roleId) {
-        where.role = { id: listAccountDto.filters.roleId };
+    const filters = listAccountDto.filters;
+    if (filters) {
+      if (filters.roleId) {
+        query.andWhere('role.id = :roleId', { roleId: filters.roleId });
       }
-      if (listAccountDto.filters.username) {
-        where.username = ILike(`%${listAccountDto.filters.username}%`);
+      if (filters.username) {
+        query.andWhere('UPPER(account.username) LIKE UPPER(:username)', {
+          username: `%${filters.username}%`,
+        });
       }
-      if (listAccountDto.filters.firstname) {
-        where.firstname = ILike(`%${listAccountDto.filters.firstname}%`);
+      if (filters.firstname) {
+        query.andWhere('UPPER(account.firstname) LIKE UPPER(:firstname)', {
+          firstname: `%${filters.firstname}%`,
+        });
       }
-      if (listAccountDto.filters.lastname) {
-        where.lastname = ILike(`%${listAccountDto.filters.lastname}%`);
+      if (filters.lastname) {
+        query.andWhere('UPPER(account.lastname) LIKE UPPER(:lastname)', {
+          lastname: `%${filters.lastname}%`,
+        });
       }
-      if (listAccountDto.filters.confirmed !== undefined) {
-        where.confirmed = listAccountDto.filters.confirmed;
+      if (filters.confirmed !== undefined) {
+        query.andWhere('account.confirmed = :confirmed', {
+          confirmed: filters.confirmed,
+        });
       }
     }
 
-    const [items, total] = await this.accountRepository.findAndCount({
-      where,
-      relations: ['role'],
-      skip: (page - 1) * pageSize,
-      take: pageSize,
-    });
+    if (currentAccountId) {
+      query
+        .addSelect(
+          'CASE WHEN account.id = :currentAccountId THEN 0 ELSE 1 END',
+          'is_current_account',
+        )
+        .setParameter('currentAccountId', currentAccountId)
+        .orderBy('is_current_account', 'ASC')
+        .addOrderBy('account.createdAt', 'DESC');
+    } else {
+      query.orderBy('account.createdAt', 'DESC');
+    }
+
+    const [items, total] = await query.getManyAndCount();
 
     return successResponse(
       { items, total, page, pageSize },

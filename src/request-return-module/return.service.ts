@@ -31,6 +31,11 @@ import { NotificationsService } from '../notifications-module/notifications.serv
 import { NotificationType } from '../notifications-module/enums/notification-type.enum';
 import { ConfirmReturnDto } from './dto/confirm-return.dto';
 import { PdfGenerationService } from 'src/common/document-generation/document-generation.service';
+import {
+  buildGroupedExcelBuffer,
+  EXCEL_DATE_FORMAT,
+  EXCEL_NUMBER_FORMAT,
+} from 'src/common/utils/excel-export';
 
 @Injectable()
 export class ProductReturnService {
@@ -49,6 +54,94 @@ export class ProductReturnService {
     private readonly notificationsService: NotificationsService,
     private readonly documentService: PdfGenerationService,
   ) {}
+
+  /** Builds a grouped .xlsx workbook containing every return and its product items. */
+  async exportToExcel(): Promise<Buffer> {
+    const returns = await this.returnRepository.find({
+      relations: [
+        'constructionSite',
+        'account',
+        'returnItems',
+        'returnItems.product',
+      ],
+      order: { createdAt: 'DESC' },
+    });
+
+    return buildGroupedExcelBuffer({
+      sheetName: 'Retours',
+      columns: [
+        { header: 'ID', key: 'id', width: 8 },
+        { header: 'Date', key: 'date', width: 18, numFmt: 'dd/mm/yyyy' },
+        { header: 'Statut', key: 'confirmed', width: 14 },
+        { header: 'Chantier', key: 'constructionSite', width: 24 },
+        { header: 'Compte', key: 'account', width: 22 },
+        { header: 'Transporteur', key: 'transporterName', width: 22 },
+        {
+          header: 'Matricule transporteur',
+          key: 'transporterMatricule',
+          width: 22,
+        },
+        { header: 'Observation', key: 'observation', width: 28 },
+        { header: 'Nb produits', key: 'itemCount', width: 12 },
+        { header: 'Produit', key: 'product', width: 32 },
+        {
+          header: 'Quantité retournée',
+          key: 'returnedStock',
+          width: 18,
+          numFmt: EXCEL_NUMBER_FORMAT,
+        },
+        { header: 'Motif', key: 'reason', width: 26 },
+        {
+          header: 'Date de création',
+          key: 'createdAt',
+          width: 20,
+          numFmt: EXCEL_DATE_FORMAT,
+        },
+        {
+          header: 'Date de modification',
+          key: 'updatedAt',
+          width: 20,
+          numFmt: EXCEL_DATE_FORMAT,
+        },
+      ],
+      groups: returns.map((ret) => ({
+        row: {
+          id: ret.id,
+          date: ret.date ? new Date(ret.date) : '',
+          confirmed: ret.confirmed ? 'Confirmé' : 'En attente',
+          constructionSite: ret.constructionSite?.name ?? '',
+          account: ret.account
+            ? `${ret.account.firstname} ${ret.account.lastname}`
+            : '',
+          transporterName: ret.transporterName ?? '',
+          transporterMatricule: ret.transporterMatricule ?? '',
+          observation: ret.observation ?? '',
+          itemCount: ret.returnItems?.length ?? 0,
+          product: '',
+          returnedStock: '',
+          reason: '',
+          createdAt: ret.createdAt,
+          updatedAt: ret.updatedAt,
+        },
+        children: (ret.returnItems ?? []).map((item) => ({
+          id: '',
+          date: '',
+          confirmed: '',
+          constructionSite: '',
+          account: '',
+          transporterName: '',
+          transporterMatricule: '',
+          observation: '',
+          itemCount: '',
+          product: item.product?.name ?? '',
+          returnedStock: Number(item.returnedStock),
+          reason: item.reason ?? '',
+          createdAt: '',
+          updatedAt: '',
+        })),
+      })),
+    });
+  }
 
   async create(createDto: CreateReturnDto): Promise<SuccessResponse<Return>> {
     // Validate products exist

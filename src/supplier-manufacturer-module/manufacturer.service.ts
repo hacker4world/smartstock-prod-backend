@@ -38,7 +38,9 @@ export class ManufacturerService {
   }
 
   async findAll(): Promise<SuccessResponse<Manufacturer[]>> {
-    const manufacturers = await this.manufacturerRepository.find();
+    const manufacturers = await this.manufacturerRepository.find({
+      order: { createdAt: 'DESC' },
+    });
     return successResponse(manufacturers, 'Fabricants récupérés avec succès');
   }
 
@@ -140,6 +142,7 @@ export class ManufacturerService {
 
     const [items, total] = await this.manufacturerRepository.findAndCount({
       where,
+      order: { createdAt: 'DESC' },
       skip: (page - 1) * pageSize,
       take: pageSize,
     });

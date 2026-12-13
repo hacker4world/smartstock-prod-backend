@@ -10,6 +10,7 @@ import {
   UseInterceptors,
   ClassSerializerInterceptor,
   Get,
+  Query,
   Res,
   Req,
   UseGuards,
@@ -18,6 +19,7 @@ import { AccountsService } from './accounts.service';
 import { CreateAccountDto } from './dto/create-account.dto';
 import { UpdateAccountDto } from './dto/update-account.dto';
 import { ListAccountDto } from './dto/list-account.dto';
+import { AccountActivityQueryDto } from './dto/account-activity-query.dto';
 import * as successResponse from '../common/utils/success-response';
 import { Account } from './entities/account.entity';
 import { AccountStats } from './dto/account-stats.dto';
@@ -34,16 +36,23 @@ export class AccountsController {
   constructor(private readonly accountsService: AccountsService) {}
 
   @Get(':id/activity')
-  async getActivity(@Param('id', ParseIntPipe) id: number): Promise<
+  async getActivity(
+    @Param('id', ParseIntPipe) id: number,
+    @Query() query: AccountActivityQueryDto,
+  ): Promise<
     successResponse.SuccessResponse<{
       imports: any[];
       exports: any[];
       requests: any[];
       returns: any[];
       constructionSites: any[];
+      counts: Record<
+        'imports' | 'exports' | 'requests' | 'returns' | 'constructionSites',
+        number
+      >;
     }>
   > {
-    return this.accountsService.getAccountActivity(id);
+    return this.accountsService.getAccountActivity(id, query.type);
   }
 
   @Post('login')
@@ -86,7 +95,11 @@ export class AccountsController {
   }
 
   @Post('list')
-  findFiltered(@Body() listAccountDto: ListAccountDto): Promise<
+  @UseGuards(JwtAuthGuard)
+  findFiltered(
+    @Body() listAccountDto: ListAccountDto,
+    @Req() req: Request,
+  ): Promise<
     successResponse.SuccessResponse<{
       items: Account[];
       total: number;
@@ -94,7 +107,8 @@ export class AccountsController {
       pageSize: number;
     }>
   > {
-    return this.accountsService.findFiltered(listAccountDto);
+    const currentAccountId = (req['user'] as Account | undefined)?.id;
+    return this.accountsService.findFiltered(listAccountDto, currentAccountId);
   }
 
   @Get('stats')

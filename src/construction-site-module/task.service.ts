@@ -9,6 +9,8 @@ import {
   SuccessResponse,
   successResponse,
 } from '../common/utils/success-response';
+import { NotificationsService } from '../notifications-module/notifications.service';
+import { NotificationType } from '../notifications-module/enums/notification-type.enum';
 
 @Injectable()
 export class TaskService {
@@ -17,6 +19,7 @@ export class TaskService {
     private readonly taskRepository: Repository<Task>,
     @InjectRepository(ConstructionSite)
     private readonly constructionSiteRepository: Repository<ConstructionSite>,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   async create(createTaskDto: CreateTaskDto): Promise<SuccessResponse<Task>> {
@@ -44,6 +47,7 @@ export class TaskService {
   async findAll(): Promise<SuccessResponse<Task[]>> {
     const tasks = await this.taskRepository.find({
       relations: ['constructionSite'],
+      order: { createdAt: 'DESC' },
     });
     return successResponse(tasks, 'Tâches récupérées avec succès');
   }
@@ -65,7 +69,7 @@ export class TaskService {
 
     const tasks = await this.taskRepository.find({
       where: { constructionSiteId: siteId },
-      order: { deadline: 'ASC', id: 'DESC' },
+      order: { createdAt: 'DESC' },
     });
     return successResponse(tasks, 'Tâches récupérées avec succès');
   }
@@ -85,13 +89,30 @@ export class TaskService {
     id: number,
     updateTaskStatusDto: UpdateTaskStatusDto,
   ): Promise<SuccessResponse<Task>> {
-    const task = await this.taskRepository.findOne({ where: { id } });
+    const task = await this.taskRepository.findOne({
+      where: { id },
+      relations: ['constructionSite'],
+    });
     if (!task) {
       throw new NotFoundException(`Tâche avec l'ID ${id} introuvable`);
     }
 
+    const wasCompleted = task.status === TaskStatus.COMPLETED;
     task.status = updateTaskStatusDto.status;
     const updatedTask = await this.taskRepository.save(task);
+
+    if (!wasCompleted && updatedTask.status === TaskStatus.COMPLETED) {
+      const siteSuffix = task.constructionSite?.name
+        ? ` sur le chantier "${task.constructionSite.name}"`
+        : '';
+      await this.notificationsService
+        .create({
+          message: `La tâche "${updatedTask.name}"${siteSuffix} a été marquée comme terminée`,
+          type: NotificationType.TASK_COMPLETED,
+        })
+        .catch(() => {}); // Fire-and-forget — don't fail the status update if notification fails
+    }
+
     return successResponse(updatedTask, 'Statut de la tâche mis à jour avec succès');
   }
 
