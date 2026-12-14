@@ -66,7 +66,7 @@ async function bootstrap() {
 
   // 2. Create admin account if it doesn't exist
   const adminUsername = 'admin@smartstock.com';
-  const adminPassword = '12345678'; // 8 numbers as requested
+  const adminPassword = '3z8T4J69Vtr4CLiF'; // 8 numbers as requested
 
   const existingAccount = await accountRepository.findOne({
     where: { username: adminUsername },
