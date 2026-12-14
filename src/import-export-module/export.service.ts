@@ -1,6 +1,7 @@
 // src/import-export-module/export.service.ts
 import {
   Injectable,
+  Logger,
   NotFoundException,
   BadRequestException,
   ConflictException,
@@ -39,6 +40,8 @@ import {
 
 @Injectable()
 export class ExportService {
+  private readonly logger = new Logger(ExportService.name);
+
   constructor(
     @InjectRepository(Export)
     private readonly exportRepository: Repository<Export>,
@@ -638,21 +641,23 @@ export class ExportService {
       }
     }
 
-    let generatedDocument: any = null;
+    try {
+      const generatedDocument =
+        exportEntity.exportType == ExportType.EXTERNAL
+          ? await this.documentService.generateBonDeLivraisonForSortie(
+              exportEntity,
+            )
+          : await this.documentService.generateFicheExpeditionForSortie(
+              exportEntity,
+            );
 
-    if (exportEntity.exportType == ExportType.EXTERNAL) {
-      generatedDocument =
-        await this.documentService.generateBonDeLivraisonForSortie(
-          exportEntity,
-        );
-    } else {
-      generatedDocument =
-        await this.documentService.generateFicheExpeditionForSortie(
-          exportEntity,
-        );
+      exportEntity.ficheExpedition = generatedDocument.filename;
+    } catch (error) {
+      this.logger.error(
+        `Échec de la génération du document pour l'exportation ${exportEntity.id}`,
+        error instanceof Error ? error.stack : String(error),
+      );
     }
-
-    exportEntity.ficheExpedition = generatedDocument.filename;
 
     exportEntity.confirmed = true;
     const confirmedExport = await this.exportRepository.save(exportEntity);
@@ -674,6 +679,15 @@ export class ExportService {
   async generateDocument(id: number) {
     const exportEntity = await this.exportRepository.findOne({ where: { id } });
 
-    this.documentService.generateFicheExpeditionForSortie(exportEntity!);
+    try {
+      await this.documentService.generateFicheExpeditionForSortie(
+        exportEntity!,
+      );
+    } catch (error) {
+      this.logger.error(
+        `Échec de la génération du document pour l'exportation ${id}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
   }
 }

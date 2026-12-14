@@ -1,6 +1,7 @@
 // src/returns-module/product-return.service.ts
 import {
   Injectable,
+  Logger,
   NotFoundException,
   BadRequestException,
   ConflictException,
@@ -39,6 +40,8 @@ import {
 
 @Injectable()
 export class ProductReturnService {
+  private readonly logger = new Logger(ProductReturnService.name);
+
   constructor(
     @InjectRepository(Return)
     private readonly returnRepository: Repository<Return>,
@@ -462,14 +465,22 @@ export class ProductReturnService {
       }
     }
 
-    const generatedDocument =
-      await this.documentService.generateBonDeRetourForRetour(returnEntity);
+    try {
+      const generatedDocument =
+        await this.documentService.generateBonDeRetourForRetour(returnEntity);
+
+      returnEntity.bonRetour = generatedDocument.filename;
+    } catch (error) {
+      this.logger.error(
+        `Échec de la génération du document pour le retour ${returnEntity.id}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
 
     // 5. Attach transporter information and mark as confirmed
     returnEntity.transporterName = confirmDto.transporterName;
     returnEntity.transporterMatricule = confirmDto.transporterMatricule;
     returnEntity.confirmed = true;
-    returnEntity.bonRetour = generatedDocument.filename;
 
     const confirmedReturn = await this.returnRepository.save(returnEntity);
 

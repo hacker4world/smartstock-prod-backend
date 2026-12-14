@@ -1,8 +1,7 @@
-// pdf-generation.service.ts
+// document-generation.service.ts
 import { Injectable, Logger } from '@nestjs/common';
 import * as fs from 'fs';
 import * as path from 'path';
-import puppeteer from 'puppeteer';
 import { DocumentService } from './document.service';
 import { ProductRequest } from 'src/request-return-module/entities/request.entity';
 import { Export } from 'src/import-export-module/entities/export.entity';
@@ -31,25 +30,11 @@ export class PdfGenerationService {
   constructor(private readonly documentService: DocumentService) {}
 
   /**
-   * Génère un PDF à partir de HTML brut via Puppeteer.
+   * Écrit le HTML brut dans un fichier .html.
+   * Aucun navigateur (Chromium/Puppeteer) n'est requis côté serveur.
    */
-  private async renderHtmlToPdf(html: string, filePath: string): Promise<void> {
-    const browser = await puppeteer.launch({
-      headless: true,
-      args: ['--no-sandbox', '--disable-setuid-sandbox'],
-    });
-
-    const page = await browser.newPage();
-    await page.setContent(html, { waitUntil: 'domcontentloaded' });
-
-    await page.pdf({
-      path: filePath,
-      format: 'A4',
-      printBackground: true,
-      margin: { top: 0, right: 0, bottom: 0, left: 0 },
-    });
-
-    await browser.close();
+  private async writeHtmlFile(html: string, filePath: string): Promise<void> {
+    await fs.promises.writeFile(filePath, html, 'utf8');
   }
 
   /**
@@ -64,12 +49,12 @@ export class PdfGenerationService {
       fs.mkdirSync(dir, { recursive: true });
     }
 
-    const filename = `fiche_expedition_${Date.now()}.pdf`;
+    const filename = `fiche_expedition_${Date.now()}.html`;
     const filePath = path.join(dir, filename);
     const html =
       await this.documentService.generateFicheExpeditionHtmlForDemande(demande);
 
-    await this.renderHtmlToPdf(html, filePath);
+    await this.writeHtmlFile(html, filePath);
 
     const stat = fs.statSync(filePath);
     return {
@@ -92,12 +77,12 @@ export class PdfGenerationService {
       fs.mkdirSync(dir, { recursive: true });
     }
 
-    const filename = `fiche_expedition_${Date.now()}.pdf`;
+    const filename = `fiche_expedition_${Date.now()}.html`;
     const filePath = path.join(dir, filename);
     const html =
       await this.documentService.generateFicheExpeditionHtmlForSortie(sortie);
 
-    await this.renderHtmlToPdf(html, filePath);
+    await this.writeHtmlFile(html, filePath);
 
     const stat = fs.statSync(filePath);
     return {
@@ -120,11 +105,11 @@ export class PdfGenerationService {
       fs.mkdirSync(dir, { recursive: true });
     }
 
-    const filename = `bande_livraison_${Date.now()}.pdf`;
+    const filename = `bande_livraison_${Date.now()}.html`;
     const filePath = path.join(dir, filename);
     const html = await this.documentService.generateBLHtmlForSortie(sortie);
 
-    await this.renderHtmlToPdf(html, filePath);
+    await this.writeHtmlFile(html, filePath);
 
     const stat = fs.statSync(filePath);
     return {
@@ -147,11 +132,11 @@ export class PdfGenerationService {
       fs.mkdirSync(dir, { recursive: true });
     }
 
-    const filename = `bon_de_retour_${Date.now()}.pdf`;
+    const filename = `bon_de_retour_${Date.now()}.html`;
     const filePath = path.join(dir, filename);
     const html = await this.documentService.generateBonDeRetourHtml(retour);
 
-    await this.renderHtmlToPdf(html, filePath);
+    await this.writeHtmlFile(html, filePath);
 
     const stat = fs.statSync(filePath);
     return { type: 'bon_de_retour', filename, path: filePath, size: stat.size };

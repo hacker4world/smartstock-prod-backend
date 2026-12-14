@@ -1,6 +1,7 @@
 // src/requests-module/product-request.service.ts
 import {
   Injectable,
+  Logger,
   NotFoundException,
   BadRequestException,
   ConflictException,
@@ -44,6 +45,8 @@ import {
 
 @Injectable()
 export class RequestService {
+  private readonly logger = new Logger(RequestService.name);
+
   constructor(
     @InjectRepository(ProductRequest)
     private readonly requestRepository: Repository<ProductRequest>,
@@ -410,13 +413,21 @@ export class RequestService {
       }
     }
 
-    const generatedDocument =
-      await this.documentService.generateFicheExpeditionForDemande(
-        requestEntity,
+    try {
+      const generatedDocument =
+        await this.documentService.generateFicheExpeditionForDemande(
+          requestEntity,
+        );
+
+      requestEntity.ficheExpedition = generatedDocument.filename;
+    } catch (error) {
+      this.logger.error(
+        `Échec de la génération du document pour la demande ${requestEntity.id}`,
+        error instanceof Error ? error.stack : String(error),
       );
+    }
 
     requestEntity.confirmed = true;
-    requestEntity.ficheExpedition = generatedDocument.filename;
     const confirmedRequest = await this.requestRepository.save(requestEntity);
 
     return successResponse(confirmedRequest, 'Demande confirmée avec succès');
