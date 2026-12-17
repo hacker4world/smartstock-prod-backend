@@ -290,7 +290,7 @@ export class DocumentService {
     /* ---- destinataire (chantier) ---- */
     const destNom = demande.constructionSite
       ? demande.constructionSite.name
-      : '-';
+      : (demande.constructionSiteName ?? '-');
     const destAdresse = demande.constructionSite
       ? demande.constructionSite.address || ''
       : '';
@@ -391,12 +391,13 @@ export class DocumentService {
     let destNom = '-';
     let destAdresse = '';
 
-    if (
-      sortie.exportType === ExportType.TO_CONSTRUCTION_SITE &&
-      sortie.constructionSite
-    ) {
-      destNom = sortie.constructionSite.name;
-      destAdresse = sortie.constructionSite.address || '';
+    if (sortie.exportType === ExportType.TO_CONSTRUCTION_SITE) {
+      if (sortie.constructionSite) {
+        destNom = sortie.constructionSite.name;
+        destAdresse = sortie.constructionSite.address || '';
+      } else if (sortie.constructionSiteName) {
+        destNom = sortie.constructionSiteName;
+      }
     } else if (
       sortie.exportType === ExportType.TO_WAREHOUSE &&
       sortie.warehouse
@@ -648,7 +649,7 @@ export class DocumentService {
     /* ---- client info ---- */
     const clientNom = retour.constructionSite
       ? retour.constructionSite.name
-      : '-';
+      : (retour.constructionSiteName ?? '-');
     const clientAdresse = retour.constructionSite
       ? retour.constructionSite.address || ''
       : '';

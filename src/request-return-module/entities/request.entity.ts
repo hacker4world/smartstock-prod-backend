@@ -35,14 +35,27 @@ export class ProductRequest {
   @ManyToOne(() => ConstructionSite, {
     nullable: true,
     eager: true,
-    onDelete: 'CASCADE',
+    onDelete: 'SET NULL',
   })
   @JoinColumn({ name: 'constructionSiteId' })
-  constructionSite: ConstructionSite;
+  constructionSite: ConstructionSite | null;
 
-  @ManyToOne(() => Account, { nullable: true, eager: true })
+  /** Snapshot of the site name, kept after the site is deleted. */
+  @Column({
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+    name: 'constructionSiteName',
+  })
+  constructionSiteName: string | null;
+
+  @ManyToOne(() => Account, {
+    nullable: true,
+    eager: true,
+    onDelete: 'SET NULL',
+  })
   @JoinColumn({ name: 'accountId' })
-  account: Account;
+  account: Account | null;
 
   @Column({ type: 'varchar', length: 500, nullable: true })
   ficheExpedition: string;

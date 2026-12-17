@@ -37,18 +37,31 @@ export class Export {
   exportType: ExportType;
 
   // --- Warehouse relation (for to-warehouse) ---
-  @ManyToOne(() => Warehouse, { nullable: true, eager: true })
+  @ManyToOne(() => Warehouse, {
+    nullable: true,
+    eager: true,
+    onDelete: 'SET NULL',
+  })
   @JoinColumn({ name: 'warehouseId' })
-  warehouse: Warehouse;
+  warehouse: Warehouse | null;
 
   // --- Construction site relation (for to-construction-site) ---
   @ManyToOne(() => ConstructionSite, {
     nullable: true,
     eager: true,
-    onDelete: 'CASCADE',
+    onDelete: 'SET NULL',
   })
   @JoinColumn({ name: 'constructionSiteId' })
-  constructionSite: ConstructionSite;
+  constructionSite: ConstructionSite | null;
+
+  /** Snapshot of the site name, kept after the site is deleted. */
+  @Column({
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+    name: 'constructionSiteName',
+  })
+  constructionSiteName: string | null;
 
   // --- External export fields ---
   @Column({
@@ -113,7 +126,11 @@ export class Export {
   })
   ficheExpedition: string;
 
-  @ManyToOne(() => Account, { nullable: true, eager: true })
+  @ManyToOne(() => Account, {
+    nullable: true,
+    eager: true,
+    onDelete: 'SET NULL',
+  })
   @JoinColumn({ name: 'accountId' })
-  account: Account;
+  account: Account | null;
 }

@@ -18,12 +18,12 @@ export class Category {
   name: string;
 
   @ManyToOne(() => Subfamily, (subfamily) => subfamily.categories, {
-    nullable: false,
-    onDelete: 'CASCADE',
+    nullable: true,
+    onDelete: 'SET NULL',
     eager: true,
   })
   @JoinColumn({ name: 'subfamilyId' })
-  subfamily: Subfamily;
+  subfamily: Subfamily | null;
 
   @CreateDateColumn()
   createdAt: Date;

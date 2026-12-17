@@ -115,7 +115,8 @@ export class RequestService {
           id: req.id,
           date: req.date ? new Date(req.date) : '',
           confirmed: req.confirmed ? 'Confirmée' : 'En attente',
-          constructionSite: req.constructionSite?.name ?? '',
+          constructionSite:
+            req.constructionSite?.name ?? req.constructionSiteName ?? '',
           account: req.account
             ? `${req.account.firstname} ${req.account.lastname}`
             : '',
@@ -195,6 +196,7 @@ export class RequestService {
       observation: createDto.observation,
       confirmed: false,
       constructionSite: { id: createDto.constructionSiteId } as any,
+      constructionSiteName: constructionSite.name,
       account: { id: createDto.accountId } as any,
       requestItems: createDto.requestItems.map((item) => ({
         product: { id: item.productId } as any,
@@ -520,6 +522,8 @@ export class RequestService {
       transporterName: dto.transporterName,
       transporterMatricule: dto.transporterMatricule,
       constructionSite: request.constructionSite,
+      constructionSiteName:
+        request.constructionSite?.name ?? request.constructionSiteName,
       account: account,
       exportItems: request.requestItems.map((item) =>
         this.exportItemRepository.create({

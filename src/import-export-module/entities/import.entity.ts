@@ -48,11 +48,15 @@ export class Import {
     onDelete: 'SET NULL',
   })
   @JoinColumn({ name: 'manufacturerId' })
-  manufacturer: Manufacturer;
+  manufacturer: Manufacturer | null;
 
-  @ManyToOne(() => Account, { nullable: true, eager: true })
+  @ManyToOne(() => Account, {
+    nullable: true,
+    eager: true,
+    onDelete: 'SET NULL',
+  })
   @JoinColumn({ name: 'accountId' })
-  account: Account;
+  account: Account | null;
 
   @OneToMany(() => ImportItem, (importItem) => importItem.import, {
     cascade: true,

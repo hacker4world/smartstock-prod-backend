@@ -135,7 +135,8 @@ export class ExportService {
           confirmed: exp.confirmed ? 'Confirmée' : 'En attente',
           exportType: exportTypeLabels[exp.exportType] ?? exp.exportType ?? '',
           warehouse: exp.warehouse?.name ?? '',
-          constructionSite: exp.constructionSite?.name ?? '',
+          constructionSite:
+            exp.constructionSite?.name ?? exp.constructionSiteName ?? '',
           entrepriseName: exp.entrepriseName ?? '',
           clientName: exp.clientName ?? '',
           matriculeFiscale: exp.matriculeFiscale ?? '',
@@ -227,12 +228,17 @@ export class ExportService {
     }
 
     // Validate construction site if exportType is to-construction-site
-    if (createExportDto.exportType === ExportType.TO_CONSTRUCTION_SITE) {
-      if (!createExportDto.constructionSiteId) {
-        throw new BadRequestException(
-          'Un chantier est requis pour une exportation de type "to-construction-site"',
-        );
-      }
+    if (
+      createExportDto.exportType === ExportType.TO_CONSTRUCTION_SITE &&
+      !createExportDto.constructionSiteId
+    ) {
+      throw new BadRequestException(
+        'Un chantier est requis pour une exportation de type "to-construction-site"',
+      );
+    }
+
+    let constructionSiteName: string | null = null;
+    if (createExportDto.constructionSiteId) {
       const constructionSite = await this.constructionSiteRepository.findOne({
         where: { id: createExportDto.constructionSiteId },
       });
@@ -241,6 +247,7 @@ export class ExportService {
           `Chantier avec l'ID ${createExportDto.constructionSiteId} introuvable`,
         );
       }
+      constructionSiteName = constructionSite.name;
     }
 
     const account = await this.accountRepository.findOne({
@@ -286,6 +293,7 @@ export class ExportService {
       constructionSite: createExportDto.constructionSiteId
         ? ({ id: createExportDto.constructionSiteId } as any)
         : undefined, // ← undefined instead of null
+      constructionSiteName,
       entrepriseName: createExportDto.entrepriseName ?? undefined,
       address: createExportDto.address ?? undefined,
       matriculeFiscale: createExportDto.matriculeFiscale ?? undefined,
@@ -506,9 +514,16 @@ export class ExportService {
 
     // Update construction site
     if (updateExportDto.constructionSiteId !== undefined) {
-      exportEntity.constructionSite = {
-        id: updateExportDto.constructionSiteId,
-      } as any;
+      const constructionSite = await this.constructionSiteRepository.findOne({
+        where: { id: updateExportDto.constructionSiteId },
+      });
+      if (!constructionSite) {
+        throw new NotFoundException(
+          `Chantier avec l'ID ${updateExportDto.constructionSiteId} introuvable`,
+        );
+      }
+      exportEntity.constructionSite = constructionSite;
+      exportEntity.constructionSiteName = constructionSite.name;
     }
 
     // Update external fields

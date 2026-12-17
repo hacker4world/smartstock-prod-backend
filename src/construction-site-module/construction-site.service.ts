@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ConfigService } from '@nestjs/config';
-import { Repository, ILike, Not, IsNull } from 'typeorm';
+import { Repository, ILike } from 'typeorm';
 import { ConstructionSite } from './entities/construction-site.entity';
 import { Account } from '../accounts-module/entities/account.entity';
 import { Product } from '../product-module/entities/product.entity';
@@ -286,15 +286,13 @@ export class ConstructionSiteService {
   // no role-based permission is required.
 
   /**
-   * Returns every construction site associated with the given account.
+   * Returns the construction sites managed by the given account.
    *
    * When `manageAll` is true (i.e. the account has the
    * `MANAGE_ALL_CONSTRUCTION_SITES` permission), all construction sites are
-   * returned instead of only the ones the account manages or exported to.
+   * returned instead of only the ones the account manages.
    *
-   * Otherwise, a site is associated with an account when the account is the
-   * site's manager, OR when the account created at least one export towards
-   * that site (exports created from a request keep the request's account).
+   * Otherwise, only sites whose manager is the given account are returned.
    */
   async findSitesByAccount(
     accountId: number,
@@ -308,33 +306,13 @@ export class ConstructionSiteService {
       return successResponse(allSites, 'Chantiers récupérés avec succès');
     }
 
-    const [managedSites, exportSites] = await Promise.all([
-      this.constructionSiteRepository.find({
-        where: { manager: { id: accountId } },
-        relations: ['manager'],
-        order: { createdAt: 'DESC' },
-      }),
-      this.exportRepository.find({
-        where: {
-          account: { id: accountId },
-          constructionSite: Not(IsNull()),
-        },
-        relations: ['constructionSite', 'constructionSite.manager'],
-      }),
-    ]);
+    const managedSites = await this.constructionSiteRepository.find({
+      where: { manager: { id: accountId } },
+      relations: ['manager'],
+      order: { createdAt: 'DESC' },
+    });
 
-    // Merge both sources, keeping the first occurrence of each site.
-    const seenIds = new Set<number>();
-    const sites: ConstructionSite[] = [];
-
-    for (const site of [...managedSites, ...exportSites.map((e) => e.constructionSite!)]) {
-      if (site && !seenIds.has(site.id)) {
-        seenIds.add(site.id);
-        sites.push(site);
-      }
-    }
-
-    return successResponse(sites, 'Chantiers récupérés avec succès');
+    return successResponse(managedSites, 'Chantiers récupérés avec succès');
   }
 
   /**

@@ -85,7 +85,7 @@ export class ConstructionSiteController {
   // ──────────────────────────────────────────────────────────────────────
 
   /**
-   * Get all construction sites associated with the authenticated account.
+   * Get all construction sites managed by the authenticated account.
    * GET /construction-sites/my-sites
    */
   @Get('my-sites')

@@ -142,7 +142,7 @@ async function bootstrap() {
 
   const existingSubfamilies = await subfamilyRepository.find();
   const subfamilyByKey = new Map(
-    existingSubfamilies.map((sf) => [`${sf.family.id}:${sf.name}`, sf]),
+    existingSubfamilies.map((sf) => [`${sf.family?.id}:${sf.name}`, sf]),
   );
 
   const missingSubfamilies: Subfamily[] = [];
@@ -167,12 +167,14 @@ async function bootstrap() {
 
   if (missingSubfamilies.length > 0) {
     const saved = await subfamilyRepository.save(missingSubfamilies);
-    saved.forEach((sf) => subfamilyByKey.set(`${sf.family.id}:${sf.name}`, sf));
+    saved.forEach((sf) =>
+      subfamilyByKey.set(`${sf.family?.id}:${sf.name}`, sf),
+    );
   }
 
   const existingCategories = await categoryRepository.find();
   const existingCategoryKeys = new Set(
-    existingCategories.map((c) => `${c.subfamily.id}:${c.name}`),
+    existingCategories.map((c) => `${c.subfamily?.id}:${c.name}`),
   );
 
   const missingCategories: Category[] = [];

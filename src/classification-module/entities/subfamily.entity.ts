@@ -20,12 +20,12 @@ export class Subfamily {
   name: string;
 
   @ManyToOne(() => Family, (family) => family.subfamilies, {
-    nullable: false,
-    onDelete: 'CASCADE',
+    nullable: true,
+    onDelete: 'SET NULL',
     eager: true,
   })
   @JoinColumn({ name: 'familyId' })
-  family: Family;
+  family: Family | null;
 
   @OneToMany(() => Category, (category) => category.subfamily)
   categories: Category[];

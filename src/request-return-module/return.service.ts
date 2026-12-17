@@ -112,7 +112,8 @@ export class ProductReturnService {
           id: ret.id,
           date: ret.date ? new Date(ret.date) : '',
           confirmed: ret.confirmed ? 'Confirmé' : 'En attente',
-          constructionSite: ret.constructionSite?.name ?? '',
+          constructionSite:
+            ret.constructionSite?.name ?? ret.constructionSiteName ?? '',
           account: ret.account
             ? `${ret.account.firstname} ${ret.account.lastname}`
             : '',
@@ -195,6 +196,7 @@ export class ProductReturnService {
       observation: createDto.observation,
       confirmed: false,
       constructionSite: { id: createDto.constructionSiteId } as any,
+      constructionSiteName: constructionSite.name,
       account: { id: createDto.accountId } as any,
       returnItems: createDto.returnItems.map((item) => ({
         product: { id: item.productId } as any,

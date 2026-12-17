@@ -37,7 +37,11 @@ export class Account {
   @UpdateDateColumn()
   updatedAt: Date;
 
-  @ManyToOne(() => Role, { nullable: true, eager: true })
+  @ManyToOne(() => Role, {
+    nullable: true,
+    eager: true,
+    onDelete: 'SET NULL',
+  })
   @JoinColumn({ name: 'roleId' })
   role: Role;
 }

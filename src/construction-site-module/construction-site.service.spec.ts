@@ -43,43 +43,42 @@ describe('ConstructionSiteService', () => {
   });
 
   describe('findSitesByAccount', () => {
-    it('returns managed sites merged with sites that have exports from the account', async () => {
+    it('returns only the sites managed by the account', async () => {
       const managedSite: Partial<ConstructionSite> = {
         id: 1,
         name: 'Stade Rades',
         address: 'stade rades',
       };
-      const exportSite: Partial<ConstructionSite> = {
-        id: 2,
-        name: 'Pont de Bizerte',
-        address: 'bizerte',
-      };
 
       constructionSiteRepository.find.mockResolvedValue([
         managedSite as ConstructionSite,
       ]);
-      exportRepository.find.mockResolvedValue([
-        { constructionSite: exportSite } as Export,
-      ]);
-
-      const result = await service.findSitesByAccount(1);
-
-      expect(result.data).toHaveLength(2);
-      expect(result.data.map((s) => s.id)).toEqual([1, 2]);
-    });
-
-    it('deduplicates sites that are both managed and exported to', async () => {
-      const site: Partial<ConstructionSite> = { id: 1, name: 'Stade', address: 'a' };
-
-      constructionSiteRepository.find.mockResolvedValue([site as ConstructionSite]);
-      exportRepository.find.mockResolvedValue([
-        { constructionSite: site } as Export,
-      ]);
+      exportRepository.find.mockResolvedValue([]);
 
       const result = await service.findSitesByAccount(1);
 
       expect(result.data).toHaveLength(1);
-      expect(result.data[0].id).toBe(1);
+      expect(result.data.map((s) => s.id)).toEqual([1]);
+      expect(constructionSiteRepository.find).toHaveBeenCalledWith({
+        where: { manager: { id: 1 } },
+        relations: ['manager'],
+        order: { createdAt: 'DESC' },
+      });
+      expect(exportRepository.find).not.toHaveBeenCalled();
+    });
+
+    it('does not include sites the account only exported to', async () => {
+      constructionSiteRepository.find.mockResolvedValue([]);
+      exportRepository.find.mockResolvedValue([
+        {
+          constructionSite: { id: 3, name: 'Test 2', address: 'Test 2' },
+        } as Export,
+      ]);
+
+      const result = await service.findSitesByAccount(9);
+
+      expect(result.data).toEqual([]);
+      expect(exportRepository.find).not.toHaveBeenCalled();
     });
 
     it('returns an empty list when the account has no sites', async () => {

@@ -16,9 +16,7 @@ export class Family {
   @Column({ type: 'varchar', length: 255 })
   name: string;
 
-  @OneToMany(() => Subfamily, (subfamily) => subfamily.family, {
-    nullable: false,
-  })
+  @OneToMany(() => Subfamily, (subfamily) => subfamily.family)
   subfamilies: Subfamily[];
 
   @CreateDateColumn()
