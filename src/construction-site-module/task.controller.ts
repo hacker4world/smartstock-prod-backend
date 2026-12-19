@@ -12,6 +12,7 @@ import {
 import { TaskService } from './task.service';
 import { CreateTaskDto } from './dto/create-task.dto';
 import { UpdateTaskStatusDto } from './dto/update-task-status.dto';
+import { UpdateTaskDto } from './dto/update-task.dto';
 import { SuccessResponse } from '../common/utils/success-response';
 import { Task } from './entities/task.entity';
 import { PermissionsGuard } from 'src/common/guards/permissions.guard';
@@ -74,6 +75,16 @@ export class TaskController {
     @Body() updateTaskStatusDto: UpdateTaskStatusDto,
   ): Promise<SuccessResponse<Task>> {
     return this.taskService.updateStatus(id, updateTaskStatusDto);
+  }
+
+  @Patch(':id')
+  @UseGuards(PermissionsGuard)
+  @RequirePermission(PermissionName.UPDATE_TASK)
+  update(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() updateTaskDto: UpdateTaskDto,
+  ): Promise<SuccessResponse<Task>> {
+    return this.taskService.update(id, updateTaskDto);
   }
 
   @Get(':id')

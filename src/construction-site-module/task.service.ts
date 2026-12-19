@@ -5,6 +5,7 @@ import { Task, TaskStatus } from './entities/task.entity';
 import { ConstructionSite } from './entities/construction-site.entity';
 import { CreateTaskDto } from './dto/create-task.dto';
 import { UpdateTaskStatusDto } from './dto/update-task-status.dto';
+import { UpdateTaskDto } from './dto/update-task.dto';
 import {
   SuccessResponse,
   successResponse,
@@ -35,6 +36,7 @@ export class TaskService {
     const task = this.taskRepository.create({
       name: createTaskDto.name,
       description: createTaskDto.description,
+      startDate: new Date(createTaskDto.startDate),
       deadline: new Date(createTaskDto.deadline),
       status: TaskStatus.PENDING,
       constructionSiteId: site.id,
@@ -47,7 +49,7 @@ export class TaskService {
   async findAll(): Promise<SuccessResponse<Task[]>> {
     const tasks = await this.taskRepository.find({
       relations: ['constructionSite'],
-      order: { createdAt: 'DESC' },
+      order: { deadline: 'ASC' },
     });
     return successResponse(tasks, 'Tâches récupérées avec succès');
   }
@@ -69,7 +71,7 @@ export class TaskService {
 
     const tasks = await this.taskRepository.find({
       where: { constructionSiteId: siteId },
-      order: { createdAt: 'DESC' },
+      order: { deadline: 'ASC' },
     });
     return successResponse(tasks, 'Tâches récupérées avec succès');
   }
@@ -83,6 +85,24 @@ export class TaskService {
       throw new NotFoundException(`Tâche avec l'ID ${id} introuvable`);
     }
     return successResponse(task, 'Tâche récupérée avec succès');
+  }
+
+  async update(
+    id: number,
+    updateTaskDto: UpdateTaskDto,
+  ): Promise<SuccessResponse<Task>> {
+    const task = await this.taskRepository.findOne({
+      where: { id },
+      relations: ['constructionSite'],
+    });
+    if (!task) {
+      throw new NotFoundException(`Tâche avec l'ID ${id} introuvable`);
+    }
+
+    task.name = updateTaskDto.name;
+    const updatedTask = await this.taskRepository.save(task);
+
+    return successResponse(updatedTask, 'Tâche mise à jour avec succès');
   }
 
   async updateStatus(

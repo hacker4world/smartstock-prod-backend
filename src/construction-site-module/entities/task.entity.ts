@@ -26,6 +26,9 @@ export class Task {
   description: string;
 
   @Column({ type: 'date' })
+  startDate: Date;
+
+  @Column({ type: 'date' })
   deadline: Date;
 
   @Column({ type: 'enum', enum: TaskStatus, default: TaskStatus.PENDING })

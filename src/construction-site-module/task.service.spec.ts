@@ -51,7 +51,7 @@ describe('TaskService', () => {
       );
     });
 
-    it('returns only the tasks of the requested site, ordered by creation date DESC', async () => {
+    it('returns only the tasks of the requested site, ordered by end date ASC', async () => {
       constructionSiteRepository.findOne.mockResolvedValue({
         id: 1,
       } as ConstructionSite);
@@ -67,7 +67,7 @@ describe('TaskService', () => {
       expect(result.data).toHaveLength(2);
       expect(taskRepository.find).toHaveBeenCalledWith({
         where: { constructionSiteId: 1 },
-        order: { createdAt: 'DESC' },
+        order: { deadline: 'ASC' },
       });
     });
 
@@ -80,6 +80,36 @@ describe('TaskService', () => {
       const result = await service.findByConstructionSite(1);
 
       expect(result.data).toEqual([]);
+    });
+  });
+
+  describe('update', () => {
+    it('updates and returns the task with the new name', async () => {
+      const task = {
+        id: 1,
+        name: 'Ancien nom',
+        status: TaskStatus.PENDING,
+      } as Task;
+      taskRepository.findOne.mockResolvedValue(task);
+      taskRepository.save.mockResolvedValue({
+        ...task,
+        name: 'Nouveau nom',
+      } as Task);
+
+      const result = await service.update(1, { name: 'Nouveau nom' });
+
+      expect(result.data.name).toBe('Nouveau nom');
+      expect(taskRepository.save).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 1, name: 'Nouveau nom' }),
+      );
+    });
+
+    it('throws when the task does not exist', async () => {
+      taskRepository.findOne.mockResolvedValue(null);
+
+      await expect(service.update(99, { name: 'Nom' })).rejects.toThrow(
+        NotFoundException,
+      );
     });
   });
 

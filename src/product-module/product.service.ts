@@ -207,6 +207,11 @@ export class ProductService {
       if (filters.stock !== undefined) {
         query.andWhere('product.stock = :stock', { stock: filters.stock });
       }
+      if (filters.stockType === 'limited') {
+        query.andWhere('product.stock < product.minimumStock');
+      } else if (filters.stockType === 'out_of_stock') {
+        query.andWhere('product.stock = 0');
+      }
       if (filters.supplierId) {
         query.innerJoin(
           'product.suppliers',

@@ -9,6 +9,9 @@ export class CreateTaskDto {
   description?: string;
 
   @IsDateString()
+  startDate: string;
+
+  @IsDateString()
   deadline: string;
 
   @IsInt()

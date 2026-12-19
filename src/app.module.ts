@@ -17,6 +17,7 @@ import { CalendarModule } from './calendar-module/calendar.module';
 import { RequestReturnModule } from './request-return-module/request-return.module';
 import { EventsModule } from './events-module/events.module';
 import { RolesModule } from './roles-module/roles.module';
+import { TvaModule } from './tva-module/tva.module';
 import { PermissionsModule } from './common/permissions/permissions.module';
 import { ScheduleModule } from '@nestjs/schedule';
 
@@ -65,6 +66,7 @@ import { ScheduleModule } from '@nestjs/schedule';
     RequestReturnModule,
     EventsModule,
     RolesModule,
+    TvaModule,
   ],
   controllers: [AppController],
   providers: [AppService],

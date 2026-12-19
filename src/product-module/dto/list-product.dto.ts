@@ -6,6 +6,7 @@ import {
   ValidateNested,
   IsString,
   IsNumber,
+  IsIn,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 
@@ -55,6 +56,10 @@ class ProductFilters {
   @Min(1)
   @Type(() => Number)
   supplierId?: number;
+
+  @IsOptional()
+  @IsIn(['limited', 'out_of_stock'])
+  stockType?: 'limited' | 'out_of_stock';
 }
 
 export class ListProductDto {
