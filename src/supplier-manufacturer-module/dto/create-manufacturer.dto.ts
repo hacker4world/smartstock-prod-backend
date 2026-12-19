@@ -1,6 +1,7 @@
 import { IsString, IsNotEmpty, IsOptional } from 'class-validator';
+import { LocationFieldsDto } from '../../common/dto/location-fields.dto';
 
-export class CreateManufacturerDto {
+export class CreateManufacturerDto extends LocationFieldsDto {
   @IsString()
   @IsNotEmpty()
   name: string;

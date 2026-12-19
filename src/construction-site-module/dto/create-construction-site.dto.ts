@@ -1,6 +1,7 @@
-import { IsString, IsNotEmpty, IsInt, IsNumber } from 'class-validator';
+import { IsString, IsNotEmpty, IsInt } from 'class-validator';
+import { LocationFieldsDto } from '../../common/dto/location-fields.dto';
 
-export class CreateConstructionSiteDto {
+export class CreateConstructionSiteDto extends LocationFieldsDto {
   @IsString()
   @IsNotEmpty()
   name: string;

@@ -5,6 +5,7 @@ import {
   CreateDateColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { LocationType } from '../../common/enums/location-type.enum';
 
 @Entity('warehouses')
 export class Warehouse {
@@ -16,6 +17,20 @@ export class Warehouse {
 
   @Column({ type: 'text', nullable: true })
   address: string;
+
+  @Column({
+    name: 'location_type',
+    type: 'enum',
+    enum: LocationType,
+    default: LocationType.MANUAL,
+  })
+  locationType: LocationType;
+
+  @Column({ type: 'double', nullable: true })
+  lat: number | null;
+
+  @Column({ type: 'double', nullable: true })
+  long: number | null;
 
   @CreateDateColumn()
   createdAt: Date;

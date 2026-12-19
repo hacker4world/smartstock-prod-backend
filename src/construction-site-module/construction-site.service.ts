@@ -2,7 +2,10 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ConfigService } from '@nestjs/config';
 import { Repository, ILike } from 'typeorm';
-import { ConstructionSite } from './entities/construction-site.entity';
+import {
+  ConstructionSite,
+  ConstructionSiteStatus,
+} from './entities/construction-site.entity';
 import { Account } from '../accounts-module/entities/account.entity';
 import { Product } from '../product-module/entities/product.entity';
 import { CreateConstructionSiteDto } from './dto/create-construction-site.dto';
@@ -20,6 +23,7 @@ import {
   buildExcelBuffer,
   EXCEL_DATE_FORMAT,
 } from 'src/common/utils/excel-export';
+import { normalizeLocation } from '../common/utils/location.util';
 
 @Injectable()
 export class ConstructionSiteService {
@@ -49,9 +53,12 @@ export class ConstructionSiteService {
       throw new NotFoundException(`Compte avec l'ID ${managerId} introuvable`);
     }
 
+    const location = normalizeLocation(siteData);
     const constructionSite = this.constructionSiteRepository.create({
       ...siteData,
+      ...location,
       manager,
+      status: ConstructionSiteStatus.NOT_STARTED,
     });
     const savedSite =
       await this.constructionSiteRepository.save(constructionSite);
@@ -135,6 +142,9 @@ export class ConstructionSiteService {
       if (listConstructionSiteDto.filters.managerId) {
         where.manager = { id: listConstructionSiteDto.filters.managerId };
       }
+      if (listConstructionSiteDto.filters.status) {
+        where.status = listConstructionSiteDto.filters.status;
+      }
     }
 
     const [items, total] = await this.constructionSiteRepository.findAndCount({
@@ -184,7 +194,8 @@ export class ConstructionSiteService {
       (site.data as any).manager = manager;
     }
 
-    Object.assign(site.data, siteData);
+    const location = normalizeLocation(siteData, site.data);
+    Object.assign(site.data, siteData, location);
     const updatedSite = await this.constructionSiteRepository.save(site.data);
     return successResponse(updatedSite, 'Chantier mis à jour avec succès');
   }

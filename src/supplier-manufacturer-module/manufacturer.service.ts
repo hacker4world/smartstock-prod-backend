@@ -15,6 +15,7 @@ import {
   buildExcelBuffer,
   EXCEL_DATE_FORMAT,
 } from 'src/common/utils/excel-export';
+import { normalizeLocation } from '../common/utils/location.util';
 
 @Injectable()
 export class ManufacturerService {
@@ -29,9 +30,11 @@ export class ManufacturerService {
   async create(
     createManufacturerDto: CreateManufacturerDto,
   ): Promise<SuccessResponse<Manufacturer>> {
-    const manufacturer = this.manufacturerRepository.create(
-      createManufacturerDto,
-    );
+    const location = normalizeLocation(createManufacturerDto);
+    const manufacturer = this.manufacturerRepository.create({
+      ...createManufacturerDto,
+      ...location,
+    });
     const savedManufacturer =
       await this.manufacturerRepository.save(manufacturer);
     return successResponse(savedManufacturer, 'Fabricant créé avec succès');
@@ -170,7 +173,11 @@ export class ManufacturerService {
     updateManufacturerDto: UpdateManufacturerDto,
   ): Promise<SuccessResponse<Manufacturer>> {
     const manufacturer = await this.findOne(id);
-    Object.assign(manufacturer.data, updateManufacturerDto);
+    const location = normalizeLocation(
+      updateManufacturerDto,
+      manufacturer.data,
+    );
+    Object.assign(manufacturer.data, updateManufacturerDto, location);
     const updatedManufacturer = await this.manufacturerRepository.save(
       manufacturer.data,
     );

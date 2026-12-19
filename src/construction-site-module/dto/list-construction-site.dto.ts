@@ -5,8 +5,10 @@ import {
   IsObject,
   ValidateNested,
   IsString,
+  IsEnum,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+import { ConstructionSiteStatus } from '../entities/construction-site.entity';
 
 class ConstructionSiteFilters {
   @IsOptional()
@@ -21,6 +23,10 @@ class ConstructionSiteFilters {
   @IsInt()
   @Type(() => Number)
   managerId?: number;
+
+  @IsOptional()
+  @IsEnum(ConstructionSiteStatus)
+  status?: ConstructionSiteStatus;
 }
 
 export class ListConstructionSiteDto {

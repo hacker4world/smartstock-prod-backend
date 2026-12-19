@@ -12,6 +12,7 @@ import {
   buildExcelBuffer,
   EXCEL_DATE_FORMAT,
 } from 'src/common/utils/excel-export';
+import { normalizeLocation } from '../common/utils/location.util';
 
 @Injectable()
 export class WarehouseService {
@@ -23,7 +24,11 @@ export class WarehouseService {
   async create(
     createWarehouseDto: CreateWarehouseDto,
   ): Promise<SuccessResponse<Warehouse>> {
-    const warehouse = this.warehouseRepository.create(createWarehouseDto);
+    const location = normalizeLocation(createWarehouseDto);
+    const warehouse = this.warehouseRepository.create({
+      ...createWarehouseDto,
+      ...location,
+    });
     const savedWarehouse = await this.warehouseRepository.save(warehouse);
     return successResponse(savedWarehouse, 'Entrepôt créé avec succès');
   }
@@ -83,7 +88,8 @@ export class WarehouseService {
     updateWarehouseDto: UpdateWarehouseDto,
   ): Promise<SuccessResponse<Warehouse>> {
     const warehouse = await this.findOne(id);
-    Object.assign(warehouse.data, updateWarehouseDto);
+    const location = normalizeLocation(updateWarehouseDto, warehouse.data);
+    Object.assign(warehouse.data, updateWarehouseDto, location);
     const updatedWarehouse = await this.warehouseRepository.save(
       warehouse.data,
     );

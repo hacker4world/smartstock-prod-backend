@@ -7,6 +7,7 @@ import {
   ManyToMany,
 } from 'typeorm';
 import { Product } from '../../product-module/entities/product.entity';
+import { LocationType } from '../../common/enums/location-type.enum';
 
 @Entity('manufacturers')
 export class Manufacturer {
@@ -21,6 +22,20 @@ export class Manufacturer {
 
   @Column({ type: 'text', nullable: true })
   address: string;
+
+  @Column({
+    name: 'location_type',
+    type: 'enum',
+    enum: LocationType,
+    default: LocationType.MANUAL,
+  })
+  locationType: LocationType;
+
+  @Column({ type: 'double', nullable: true })
+  lat: number | null;
+
+  @Column({ type: 'double', nullable: true })
+  long: number | null;
 
   @CreateDateColumn()
   createdAt: Date;

@@ -395,7 +395,7 @@ export class RequestService {
       );
     }
 
-    // Phase 1: Validate stock availability for every item
+    // Validate that every requested product still exists
     for (const item of requestEntity.requestItems) {
       const product = await this.productRepository.findOne({
         where: { id: item.product.id },
@@ -404,13 +404,6 @@ export class RequestService {
       if (!product) {
         throw new NotFoundException(
           `Produit avec l'ID ${item.product.id} introuvable`,
-        );
-      }
-
-      if (Number(product.stock) < Number(item.requestedStock)) {
-        throw new BadRequestException(
-          `Stock insuffisant pour le produit "${product.name}". ` +
-            `Stock actuel: ${product.stock}, quantité demandée: ${item.requestedStock}`,
         );
       }
     }

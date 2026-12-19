@@ -16,6 +16,7 @@ import {
   buildExcelBuffer,
   EXCEL_DATE_FORMAT,
 } from 'src/common/utils/excel-export';
+import { normalizeLocation } from '../common/utils/location.util';
 
 @Injectable()
 export class SupplierService {
@@ -32,7 +33,11 @@ export class SupplierService {
   async create(
     createSupplierDto: CreateSupplierDto,
   ): Promise<SuccessResponse<Supplier>> {
-    const supplier = this.supplierRepository.create(createSupplierDto);
+    const location = normalizeLocation(createSupplierDto);
+    const supplier = this.supplierRepository.create({
+      ...createSupplierDto,
+      ...location,
+    });
     const savedSupplier = await this.supplierRepository.save(supplier);
     return successResponse(savedSupplier, 'Fournisseur créé avec succès');
   }
@@ -56,6 +61,7 @@ export class SupplierService {
         { header: 'ID', key: 'id', width: 8 },
         { header: 'Nom', key: 'name', width: 34 },
         { header: 'Contact', key: 'contact', width: 28 },
+        { header: 'Adresse', key: 'address', width: 34 },
         {
           header: 'Date de création',
           key: 'createdAt',
@@ -73,6 +79,7 @@ export class SupplierService {
         id: supplier.id,
         name: supplier.name,
         contact: supplier.contact ?? '',
+        address: supplier.address ?? '',
         createdAt: supplier.createdAt,
         updatedAt: supplier.updatedAt,
       })),
@@ -159,7 +166,8 @@ export class SupplierService {
     updateSupplierDto: UpdateSupplierDto,
   ): Promise<SuccessResponse<Supplier>> {
     const supplier = await this.findOne(id);
-    Object.assign(supplier.data, updateSupplierDto);
+    const location = normalizeLocation(updateSupplierDto, supplier.data);
+    Object.assign(supplier.data, updateSupplierDto, location);
     const updatedSupplier = await this.supplierRepository.save(supplier.data);
     return successResponse(
       updatedSupplier,
