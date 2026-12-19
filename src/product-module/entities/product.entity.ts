@@ -8,12 +8,14 @@ import {
   UpdateDateColumn,
   ManyToMany,
   JoinTable,
+  OneToMany,
 } from 'typeorm';
 import { Unit } from '../../configuration-module/entities/unit.entity';
-import { Warehouse } from '../../configuration-module/entities/warehouse.entity';
 import { Category } from '../../classification-module/entities/category.entity';
 import { Supplier } from '../../supplier-manufacturer-module/entities/supplier.entity';
 import { Manufacturer } from '../../supplier-manufacturer-module/entities/manufacturer.entity';
+import { ProductWarehouse } from './product-warehouse.entity';
+import { Tva } from '../../tva-module/entities/tva.entity';
 
 @Entity('products')
 export class Product {
@@ -42,13 +44,23 @@ export class Product {
   @JoinColumn({ name: 'unitId' })
   unit: Unit;
 
-  @ManyToOne(() => Warehouse, {
+  @ManyToOne(() => Tva, (tva) => tva.products, {
     nullable: true,
     eager: true,
     onDelete: 'SET NULL',
   })
-  @JoinColumn({ name: 'warehouseId' })
-  warehouse: Warehouse;
+  @JoinColumn({ name: 'tvaId' })
+  tva: Tva;
+
+  /**
+   * Per-warehouse stock associations. `stock` above is the accumulated total
+   * of every association's `stock`.
+   */
+  @OneToMany(() => ProductWarehouse, (productWarehouse) => productWarehouse.product, {
+    cascade: true,
+    eager: true,
+  })
+  warehouseStocks: ProductWarehouse[];
 
   @ManyToOne(() => Category, {
     nullable: true,

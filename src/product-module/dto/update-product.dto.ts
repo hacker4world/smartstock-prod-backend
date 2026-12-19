@@ -4,7 +4,11 @@ import {
   IsNumber,
   Min,
   IsOptional,
+  IsArray,
+  ArrayNotEmpty,
+  IsInt,
 } from 'class-validator';
+import { Type } from 'class-transformer';
 
 export class UpdateProductDto {
   @IsOptional()
@@ -23,12 +27,20 @@ export class UpdateProductDto {
   unitId?: number;
 
   @IsOptional()
-  @IsNumber()
-  @IsNotEmpty()
-  warehouseId?: number;
+  @IsArray()
+  @ArrayNotEmpty()
+  @Type(() => Number)
+  @IsInt({ each: true })
+  @Min(1, { each: true })
+  warehouseIds?: number[];
 
   @IsOptional()
   @IsNumber()
   @IsNotEmpty()
   categoryId?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @IsNotEmpty()
+  tvaId?: number;
 }

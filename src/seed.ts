@@ -8,6 +8,7 @@ import { Permission } from './roles-module/entities/Permission.entity';
 import { Account } from './accounts-module/entities/account.entity';
 import { PermissionName } from './roles-module/permission.enum';
 import { Product } from './product-module/entities/product.entity';
+import { ProductWarehouse } from './product-module/entities/product-warehouse.entity';
 import { Unit } from './configuration-module/entities/unit.entity';
 import { Warehouse } from './configuration-module/entities/warehouse.entity';
 import { Category } from './classification-module/entities/category.entity';
@@ -332,16 +333,19 @@ async function bootstrap() {
       'Veste haute visibilité',
     ];
 
-    const products = productNames.map((name, index) => {
+    const productWarehouseRepository = app.get<Repository<ProductWarehouse>>(
+      getRepositoryToken(ProductWarehouse),
+    );
+
+    for (let index = 0; index < productNames.length; index++) {
+      const name = productNames[index];
+      const initialStock = Math.round(Math.random() * 500);
       const product = productRepository.create({
         name,
-        stock: Math.round(Math.random() * 500),
+        stock: initialStock,
         minimumStock: 10 + (index % 5) * 5,
         averagePrice: Math.round((5 + Math.random() * 200) * 100) / 100,
         unit: units.length ? { id: units[index % units.length].id } : undefined,
-        warehouse: warehouses.length
-          ? { id: warehouses[index % warehouses.length].id }
-          : undefined,
         category: categories.length
           ? { id: categories[index % categories.length].id }
           : undefined,
@@ -349,11 +353,19 @@ async function bootstrap() {
           ? [{ id: suppliers[index % suppliers.length].id }]
           : undefined,
       });
-      return product;
-    });
+      const savedProduct = await productRepository.save(product);
 
-    await productRepository.save(products);
-    console.log(`✅ ${products.length} fake products created.`);
+      if (warehouses.length) {
+        await productWarehouseRepository.save(
+          productWarehouseRepository.create({
+            productId: savedProduct.id,
+            warehouseId: warehouses[index % warehouses.length].id,
+            stock: initialStock,
+          }),
+        );
+      }
+    }
+    console.log(`✅ ${productNames.length} fake products created.`);
 
     await app.close();
   } else {

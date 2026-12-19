@@ -4,8 +4,10 @@ import {
   Column,
   CreateDateColumn,
   UpdateDateColumn,
+  OneToMany,
 } from 'typeorm';
 import { LocationType } from '../../common/enums/location-type.enum';
+import { ProductWarehouse } from '../../product-module/entities/product-warehouse.entity';
 
 @Entity('warehouses')
 export class Warehouse {
@@ -37,4 +39,7 @@ export class Warehouse {
 
   @UpdateDateColumn()
   updatedAt: Date;
+
+  @OneToMany(() => ProductWarehouse, (productWarehouse) => productWarehouse.warehouse)
+  productWarehouses: ProductWarehouse[];
 }

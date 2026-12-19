@@ -11,6 +11,7 @@ import { Repository, ILike, Between, FindOptionsWhere, In } from 'typeorm';
 import { Import } from './entities/import.entity';
 import { ImportItem } from './entities/import-item.entity';
 import { Product } from '../product-module/entities/product.entity';
+import { addProductStock } from '../product-module/utils/warehouse-stock.util';
 import { CreateImportDto } from './dto/create-import.dto';
 import { UpdateImportDto } from './dto/update-import.dto';
 import { ListImportDto } from './dto/list-import.dto';
@@ -447,7 +448,9 @@ export class ImportService {
           ? (oldStock * oldAvgPrice + enteredStock * unitPrice) / newStock
           : unitPrice;
 
-      product.stock = newStock;
+      // Add the entered quantity to a warehouse association and keep the
+      // product's accumulated stock in sync.
+      addProductStock(product, enteredStock);
       product.averagePrice = Math.round(newAvgPrice * 100) / 100; // Round to 2 decimals
 
       const supplier = importEntity.data.supplier;

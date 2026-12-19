@@ -19,6 +19,7 @@ import {
 import { Export, ExportType } from './entities/export.entity';
 import { ExportItem } from './entities/export-item.entity';
 import { Product } from '../product-module/entities/product.entity';
+import { deductProductStock } from '../product-module/utils/warehouse-stock.util';
 import { Warehouse } from '../configuration-module/entities/warehouse.entity';
 import { ConstructionSite } from '../construction-site-module/entities/construction-site.entity';
 import { CreateExportDto } from './dto/create-export.dto';
@@ -634,10 +635,11 @@ export class ExportService {
         });
 
         if (product) {
-          const newStock = Number(product.stock) - Number(item.exitedStock);
           const minimumStock = Number(product.minimumStock);
 
-          product.stock = newStock;
+          // Deduct from the warehouse associations and recompute total stock.
+          deductProductStock(product, Number(item.exitedStock));
+          const newStock = Number(product.stock);
           await this.productRepository.save(product);
 
           // Alert when the confirmed export leaves the product out of stock

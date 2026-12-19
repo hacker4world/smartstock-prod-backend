@@ -1,4 +1,5 @@
-import { Entity, PrimaryGeneratedColumn, Column } from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column, OneToMany } from 'typeorm';
+import { Product } from '../../product-module/entities/product.entity';
 
 @Entity('tva')
 export class Tva {
@@ -15,4 +16,7 @@ export class Tva {
     },
   })
   amount: number;
+
+  @OneToMany(() => Product, (product) => product.tva)
+  products: Product[];
 }

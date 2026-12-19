@@ -19,6 +19,7 @@ import {
 import { Return } from './entities/return.entity';
 import { ReturnItem } from './entities/return-item.entity';
 import { Product } from '../product-module/entities/product.entity';
+import { addProductStock } from '../product-module/utils/warehouse-stock.util';
 import { ConstructionSite } from '../construction-site-module/entities/construction-site.entity';
 import { Account } from '../accounts-module/entities/account.entity';
 import { CreateReturnDto } from './dto/create-return.dto';
@@ -460,8 +461,7 @@ export class ProductReturnService {
         });
 
         if (product) {
-          product.stock =
-            Number(product.stock) + Number(returnItem.returnedStock);
+          addProductStock(product, Number(returnItem.returnedStock));
           await this.productRepository.save(product);
         }
       }

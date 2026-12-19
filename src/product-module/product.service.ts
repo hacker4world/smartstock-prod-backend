@@ -8,6 +8,7 @@ import {
   EXCEL_NUMBER_FORMAT,
 } from 'src/common/utils/excel-export';
 import { Product } from './entities/product.entity';
+import { ProductWarehouse } from './entities/product-warehouse.entity';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { ListProductDto } from './dto/list-product.dto';
@@ -16,32 +17,53 @@ import {
   successResponse,
 } from '../common/utils/success-response';
 import { Unit } from 'src/configuration-module/entities/unit.entity';
-import { Warehouse } from 'src/configuration-module/entities/warehouse.entity';
 import { Category } from 'src/classification-module/entities/category.entity';
+import { Tva } from 'src/tva-module/entities/tva.entity';
 
-const RELATIONS = ['unit', 'warehouse', 'category', 'suppliers'];
+const RELATIONS = [
+  'unit',
+  'category',
+  'tva',
+  'suppliers',
+  'warehouseStocks',
+  'warehouseStocks.warehouse',
+];
 
 @Injectable()
 export class ProductService {
   constructor(
     @InjectRepository(Product)
     private readonly productRepository: Repository<Product>,
+    @InjectRepository(ProductWarehouse)
+    private readonly productWarehouseRepository: Repository<ProductWarehouse>,
     private readonly configService: ConfigService,
   ) {}
 
   async create(
     createProductDto: CreateProductDto,
   ): Promise<SuccessResponse<Product>> {
+    const warehouseIds = [...new Set(createProductDto.warehouseIds)];
     const product = this.productRepository.create({
       name: createProductDto.name,
       minimumStock: createProductDto.minimumStock,
       stock: 0,
       averagePrice: 0,
       unit: { id: createProductDto.unitId },
-      warehouse: { id: createProductDto.warehouseId },
       category: { id: createProductDto.categoryId },
+      tva: { id: createProductDto.tvaId },
     });
     const savedProduct = await this.productRepository.save(product);
+
+    // Every selected warehouse starts with a zero stock for this product.
+    await this.productWarehouseRepository.save(
+      warehouseIds.map((warehouseId) =>
+        this.productWarehouseRepository.create({
+          productId: savedProduct.id,
+          warehouseId,
+          stock: 0,
+        }),
+      ),
+    );
 
     // Reload with full relation objects for the frontend
     const createdProduct = await this.findOneEntity(savedProduct.id);
@@ -58,7 +80,7 @@ export class ProductService {
 
   /**
    * Builds an .xlsx workbook containing every product: all scalar columns
-   * plus the names of the related unit, warehouse (dépôt) and category.
+   * plus the names of the related unit, warehouses (dépôts) and category.
    *
    * MySQL returns decimal columns as strings, so they are cast to numbers
    * before writing: Excel would otherwise treat them as text and refuse to
@@ -66,7 +88,7 @@ export class ProductService {
    */
   async exportToExcel(): Promise<Buffer> {
     const products = await this.productRepository.find({
-      relations: ['unit', 'warehouse', 'category'],
+      relations: ['unit', 'category', 'warehouseStocks', 'warehouseStocks.warehouse'],
       order: { name: 'ASC' },
     });
 
@@ -116,7 +138,11 @@ export class ProductService {
         minimumStock: Number(product.minimumStock),
         averagePrice: Number(product.averagePrice),
         unit: product.unit?.name ?? '',
-        warehouse: product.warehouse?.name ?? '',
+        warehouse:
+          product.warehouseStocks
+            ?.map((item) => item.warehouse?.name)
+            .filter(Boolean)
+            .join(', ') ?? '',
         category: product.category?.name ?? '',
         createdAt: product.createdAt,
         updatedAt: product.updatedAt,
@@ -165,8 +191,10 @@ export class ProductService {
     const query = this.productRepository
       .createQueryBuilder('product')
       .leftJoinAndSelect('product.unit', 'unit')
-      .leftJoinAndSelect('product.warehouse', 'warehouse')
+      .leftJoinAndSelect('product.warehouseStocks', 'warehouseStock')
+      .leftJoinAndSelect('warehouseStock.warehouse', 'warehouse')
       .leftJoinAndSelect('product.category', 'category')
+      .leftJoinAndSelect('product.tva', 'tva')
       .leftJoinAndSelect('product.suppliers', 'suppliers')
       .orderBy('product.createdAt', 'DESC')
       .skip((page - 1) * pageSize)
@@ -190,9 +218,10 @@ export class ProductService {
         });
       }
       if (filters.warehouseId) {
-        query.andWhere('warehouse.id = :warehouseId', {
-          warehouseId: filters.warehouseId,
-        });
+        query.andWhere(
+          'EXISTS (SELECT 1 FROM product_warehouses filtered_pw WHERE filtered_pw.productId = product.id AND filtered_pw.warehouseId = :warehouseId)',
+          { warehouseId: filters.warehouseId },
+        );
       }
       if (filters.minimumStock !== undefined) {
         query.andWhere('product.stock <= :minimumStock', {
@@ -280,11 +309,45 @@ export class ProductService {
     if (updateProductDto.unitId !== undefined) {
       product.unit = { id: updateProductDto.unitId } as Unit;
     }
-    if (updateProductDto.warehouseId !== undefined) {
-      product.warehouse = { id: updateProductDto.warehouseId } as Warehouse;
-    }
     if (updateProductDto.categoryId !== undefined) {
       product.category = { id: updateProductDto.categoryId } as Category;
+    }
+    if (updateProductDto.tvaId !== undefined) {
+      product.tva = { id: updateProductDto.tvaId } as Tva;
+    }
+    if (updateProductDto.warehouseIds !== undefined) {
+      const warehouseIds = [...new Set(updateProductDto.warehouseIds)];
+      const existing = await this.productWarehouseRepository.find({
+        where: { productId: id },
+      });
+      const existingByWarehouse = new Map(
+        existing.map((item) => [Number(item.warehouseId), item]),
+      );
+
+      const toRemove = existing.filter(
+        (item) => !warehouseIds.includes(Number(item.warehouseId)),
+      );
+      if (toRemove.length > 0) {
+        await this.productWarehouseRepository.remove(toRemove);
+      }
+
+      const associations = warehouseIds.map(
+        (warehouseId) =>
+          existingByWarehouse.get(warehouseId) ??
+          this.productWarehouseRepository.create({
+            productId: id,
+            warehouseId,
+            stock: 0,
+          }),
+      );
+      const savedAssociations =
+        await this.productWarehouseRepository.save(associations);
+
+      product.warehouseStocks = savedAssociations;
+      product.stock = savedAssociations.reduce(
+        (total, item) => total + Number(item.stock),
+        0,
+      );
     }
 
     await this.productRepository.save(product);

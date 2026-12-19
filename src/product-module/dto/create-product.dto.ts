@@ -1,4 +1,13 @@
-import { IsString, IsNotEmpty, IsNumber, Min } from 'class-validator';
+import {
+  IsString,
+  IsNotEmpty,
+  IsNumber,
+  Min,
+  IsArray,
+  ArrayNotEmpty,
+  IsInt,
+} from 'class-validator';
+import { Type } from 'class-transformer';
 
 export class CreateProductDto {
   @IsString()
@@ -13,11 +22,18 @@ export class CreateProductDto {
   @IsNotEmpty()
   unitId: number;
 
-  @IsNumber()
-  @IsNotEmpty()
-  warehouseId: number;
+  @IsArray()
+  @ArrayNotEmpty()
+  @Type(() => Number)
+  @IsInt({ each: true })
+  @Min(1, { each: true })
+  warehouseIds: number[];
 
   @IsNumber()
   @IsNotEmpty()
   categoryId: number;
+
+  @IsNumber()
+  @IsNotEmpty()
+  tvaId: number;
 }
