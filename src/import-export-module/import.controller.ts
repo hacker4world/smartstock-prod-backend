@@ -1,5 +1,6 @@
 // src/import-export-module/import.controller.ts
 import {
+  BadRequestException,
   Controller,
   Get,
   Post,
@@ -8,6 +9,7 @@ import {
   Body,
   Param,
   ParseIntPipe,
+  Query,
   StreamableFile,
   UseInterceptors,
   UploadedFiles,
@@ -40,6 +42,13 @@ export class ImportController {
   ): Promise<SuccessResponse<Import>> {
     const bonDeCommande = files?.[0]?.filename;
     const bonDeLivraison = files?.[1]?.filename;
+
+    if (!bonDeCommande || !bonDeLivraison) {
+      throw new BadRequestException(
+        'Le bon de commande et le bon de livraison sont obligatoires.',
+      );
+    }
+
     return this.importService.create(
       createImportDto,
       bonDeCommande,
@@ -54,15 +63,40 @@ export class ImportController {
 
   @Get('export/excel')
   @UseGuards(JwtAuthGuard)
-  async exportToExcel(): Promise<StreamableFile> {
-    const buffer = await this.importService.exportToExcel();
+  async exportToExcel(
+    @Query('confirmed') confirmed?: string,
+  ): Promise<StreamableFile> {
+    const confirmedFilter =
+      confirmed === 'true' ? true : confirmed === 'false' ? false : undefined;
+    const buffer = await this.importService.exportToExcel(confirmedFilter);
     const date = new Date().toISOString().slice(0, 10);
+    const suffix =
+      confirmedFilter === true
+        ? 'confirmees'
+        : confirmedFilter === false
+          ? 'en-attente'
+          : 'toutes';
 
     return new StreamableFile(buffer, {
       type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      disposition: `attachment; filename="entrees-${date}.xlsx"`,
+      disposition: `attachment; filename="entrees-${suffix}-${date}.xlsx"`,
       length: buffer.length,
     });
+  }
+
+  @Get('stats')
+  @UseGuards(JwtAuthGuard)
+  findStats(@Query('confirmed') confirmed?: string): Promise<
+    SuccessResponse<{
+      totalImports: number;
+      totalProducts: number;
+      totalQuantity: number;
+      totalValue: number;
+    }>
+  > {
+    const confirmedFilter =
+      confirmed === 'true' ? true : confirmed === 'false' ? false : undefined;
+    return this.importService.findStats(confirmedFilter);
   }
 
   @Post('list')

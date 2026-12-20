@@ -54,7 +54,19 @@ export class ProductController {
 
   @Get('options')
   @UseGuards(JwtAuthGuard)
-  findAllOptions(): Promise<SuccessResponse<{ id: number; name: string }[]>> {
+  findAllOptions(): Promise<
+    SuccessResponse<
+      {
+        id: number;
+        name: string;
+        warehouseStocks: {
+          warehouseId: number;
+          stock: number;
+          warehouse: { id: number; name: string } | null;
+        }[];
+      }[]
+    >
+  > {
     return this.productService.findAllOptions();
   }
 

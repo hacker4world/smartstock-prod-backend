@@ -152,24 +152,50 @@ export class ProductService {
 
   /**
    * Lightweight list used to populate select inputs: returns every product's
-   * id and name only, without pagination and without loading any relation
-   * (the `unit`, `warehouse`, `category` and `suppliers` joins used by
-   * `findFiltered` are all skipped here).
-   *
-   * Columns are aliased explicitly (`AS id` / `AS name`) because
-   * `getRawMany()` otherwise prefixes every key with the alias of the table
-   * (`product_id`, `product_name`), which the frontend does not expect.
+   * id, name and linked warehouses (with their current stock) so callers such
+   * as import creation can let the user target a specific warehouse.
    */
   async findAllOptions(): Promise<
-    SuccessResponse<{ id: number; name: string }[]>
+    SuccessResponse<
+      {
+        id: number;
+        name: string;
+        warehouseStocks: {
+          warehouseId: number;
+          stock: number;
+          warehouse: { id: number; name: string } | null;
+        }[];
+      }[]
+    >
   > {
     const products = await this.productRepository
       .createQueryBuilder('product')
-      .select(['product.id AS id', 'product.name AS name'])
+      .leftJoinAndSelect('product.warehouseStocks', 'warehouseStock')
+      .leftJoinAndSelect('warehouseStock.warehouse', 'warehouse')
+      .select([
+        'product.id',
+        'product.name',
+        'warehouseStock.warehouseId',
+        'warehouseStock.stock',
+        'warehouse.id',
+        'warehouse.name',
+      ])
       .orderBy('product.name', 'ASC')
-      .getRawMany();
+      .getMany();
 
-    return successResponse(products, 'Produits récupérés avec succès');
+    const options = products.map((product) => ({
+      id: product.id,
+      name: product.name,
+      warehouseStocks: (product.warehouseStocks ?? []).map((stock) => ({
+        warehouseId: stock.warehouseId,
+        stock: Number(stock.stock),
+        warehouse: stock.warehouse
+          ? { id: stock.warehouse.id, name: stock.warehouse.name }
+          : null,
+      })),
+    }));
+
+    return successResponse(options, 'Produits récupérés avec succès');
   }
 
   async findFiltered(listProductDto: ListProductDto): Promise<

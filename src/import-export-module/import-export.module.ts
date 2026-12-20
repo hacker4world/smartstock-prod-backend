@@ -4,12 +4,14 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { MulterModule } from '@nestjs/platform-express';
 import { Import } from './entities/import.entity';
 import { ImportItem } from './entities/import-item.entity';
+import { ImportItemWarehouse } from './entities/import-item-warehouse.entity';
 import { ImportController } from './import.controller';
 import { ImportService } from './import.service';
 import { diskStorage } from 'multer';
 import { extname, join } from 'path';
 import { ProductModule } from 'src/product-module/product.module';
 import { Product } from 'src/product-module/entities/product.entity';
+import { ProductWarehouse } from 'src/product-module/entities/product-warehouse.entity';
 import { Export } from './entities/export.entity';
 import { ExportItem } from './entities/export-item.entity';
 import { ExportController } from './export.controller';
@@ -25,7 +27,9 @@ import { DocumentModule } from 'src/common/document-generation/documents.module'
     TypeOrmModule.forFeature([
       Import,
       ImportItem,
+      ImportItemWarehouse,
       Product,
+      ProductWarehouse,
       Export,
       ExportItem,
       Warehouse,

@@ -4,11 +4,13 @@ import {
   IsString,
   IsBoolean,
   IsArray,
+  ArrayMinSize,
   ValidateNested,
   IsNumber,
   Min,
 } from 'class-validator';
 import { Type, Transform, plainToInstance } from 'class-transformer';
+import { ImportItemWarehouseStockDto } from './create-import.dto';
 
 export class UpdateImportItemDto {
   @IsOptional()
@@ -23,12 +25,13 @@ export class UpdateImportItemDto {
   @Type(() => Number)
   @IsNumber()
   @Min(0)
-  enteredStock: number;
-
-  @Type(() => Number)
-  @IsNumber()
-  @Min(0)
   unitPrice: number;
+
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => ImportItemWarehouseStockDto)
+  warehouseStocks: ImportItemWarehouseStockDto[];
 }
 
 export class UpdateImportDto {

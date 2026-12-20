@@ -53,6 +53,12 @@ class ImportFilters {
   @Min(1)
   @Type(() => Number)
   productId?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Type(() => Number)
+  warehouseId?: number;
 }
 
 export class ListImportDto {
