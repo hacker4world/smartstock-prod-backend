@@ -4,12 +4,14 @@ import {
   PrimaryGeneratedColumn,
   Column,
   ManyToOne,
+  OneToMany,
   JoinColumn,
   CreateDateColumn,
   UpdateDateColumn,
 } from 'typeorm';
 import { Export } from './export.entity';
 import { Product } from '../../product-module/entities/product.entity';
+import { ExportItemWarehouse } from './export-item-warehouse.entity';
 
 @Entity('export_items')
 export class ExportItem {
@@ -36,6 +38,17 @@ export class ExportItem {
   })
   @JoinColumn({ name: 'productId' })
   product: Product;
+
+  /** Per-warehouse breakdown for construction-site / external exports. */
+  @OneToMany(
+    () => ExportItemWarehouse,
+    (warehouseStock) => warehouseStock.exportItem,
+    {
+      cascade: true,
+      eager: true,
+    },
+  )
+  warehouseStocks: ExportItemWarehouse[];
 
   @CreateDateColumn()
   createdAt: Date;

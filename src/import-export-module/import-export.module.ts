@@ -14,6 +14,7 @@ import { Product } from 'src/product-module/entities/product.entity';
 import { ProductWarehouse } from 'src/product-module/entities/product-warehouse.entity';
 import { Export } from './entities/export.entity';
 import { ExportItem } from './entities/export-item.entity';
+import { ExportItemWarehouse } from './entities/export-item-warehouse.entity';
 import { ExportController } from './export.controller';
 import { ExportService } from './export.service';
 import { Warehouse } from 'src/configuration-module/entities/warehouse.entity';
@@ -32,6 +33,7 @@ import { DocumentModule } from 'src/common/document-generation/documents.module'
       ProductWarehouse,
       Export,
       ExportItem,
+      ExportItemWarehouse,
       Warehouse,
       ConstructionSite,
       Account,

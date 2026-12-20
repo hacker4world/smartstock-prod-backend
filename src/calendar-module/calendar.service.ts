@@ -79,6 +79,7 @@ export class CalendarService {
         relations: [
           'exportItems',
           'exportItems.product',
+          'fromWarehouse',
           'warehouse',
           'constructionSite',
           'account',
@@ -168,6 +169,7 @@ export class CalendarService {
         relations: [
           'exportItems',
           'exportItems.product',
+          'fromWarehouse',
           'warehouse',
           'constructionSite',
           'account',
@@ -239,6 +241,7 @@ export class CalendarService {
         relations: [
           'exportItems',
           'exportItems.product',
+          'fromWarehouse',
           'warehouse',
           'constructionSite',
           'account',

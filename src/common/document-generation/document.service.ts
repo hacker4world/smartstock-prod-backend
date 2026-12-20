@@ -378,6 +378,58 @@ export class DocumentService {
 </body></html>`;
   }
 
+  /**
+   * Builds the product rows for an export document. Construction-site and
+   * external exports carry a per-warehouse breakdown: one row is emitted for
+   * each depot so the document shows where every quantity was taken from.
+   */
+  private renderSortieItems(sortie: Export): {
+    itemsHtml: string;
+    totalQty: number;
+  } {
+    let totalQty = 0;
+    const itemsHtml = (sortie.exportItems || [])
+      .flatMap((line) => {
+        const article = line.product;
+        const uniteNom = article.unit ? article.unit.name : 'pce';
+        const stocks = (line.warehouseStocks ?? []).filter(
+          (entry) => Number(entry.exitedStock) > 0,
+        );
+
+        if (stocks.length > 0) {
+          return stocks.map((entry) => {
+            const qty = Number(entry.exitedStock);
+            totalQty += qty;
+            const warehouseLabel = entry.warehouse?.name
+              ? ` — Dépôt : ${entry.warehouse.name}`
+              : '';
+            return `
+        <tr>
+          <td><strong>${article.name || '-'}</strong> (${uniteNom})${warehouseLabel}</td>
+          <td></td>
+          <td class="center">${qty}</td>
+          <td class="center">${qty}</td>
+        </tr>`;
+          });
+        }
+
+        const qty = Number(line.exitedStock);
+        totalQty += qty;
+        return [
+          `
+        <tr>
+          <td><strong>${article.name || '-'}</strong> (${uniteNom})</td>
+          <td></td>
+          <td class="center">${qty}</td>
+          <td class="center">${qty}</td>
+        </tr>`,
+        ];
+      })
+      .join('');
+
+    return { itemsHtml, totalQty };
+  }
+
   /* ================================================================== */
   /*  2. Fiche d'Expédition from Sortie (interne)                        */
   /* ================================================================== */
@@ -407,22 +459,7 @@ export class DocumentService {
     }
 
     /* ---- table rows ---- */
-    let totalQty = 0;
-    const itemsHtml = (sortie.exportItems || [])
-      .map((line) => {
-        const article = line.product;
-        const uniteNom = article.unit ? article.unit.name : 'pce';
-        const qty = Number(line.exitedStock);
-        totalQty += qty;
-        return `
-        <tr>
-          <td><strong>${article.name || '-'}</strong> (${uniteNom})</td>
-          <td></td>
-          <td class="center">${qty}</td>
-          <td class="center">${qty}</td>
-        </tr>`;
-      })
-      .join('');
+    const { itemsHtml, totalQty } = this.renderSortieItems(sortie);
 
     /* ---- shipping section ---- */
     let shippingLines = '';
@@ -433,8 +470,11 @@ export class DocumentService {
         <strong>Transporteur:</strong> ${sortie.transporterName || '-'}<br>
         <strong>Matricule voiture:</strong> ${sortie.transporterMatricule || '-'}`;
     } else if (sortie.exportType === ExportType.TO_WAREHOUSE) {
+      const sourceLine = sortie.fromWarehouse
+        ? `<strong>Dépôt source:</strong> ${sortie.fromWarehouse.name}<br>`
+        : '';
       shippingLines = `
-        <strong>Méthode d'expédition:</strong> Nos propres moyens<br>
+        ${sourceLine}<strong>Méthode d'expédition:</strong> Nos propres moyens<br>
         <strong>Transporteur:</strong> ${sortie.transporterName || '-'}<br>
         <strong>Matricule voiture:</strong> ${sortie.transporterMatricule || '-'}`;
     }
@@ -530,22 +570,7 @@ export class DocumentService {
     const destMatricule = sortie.matriculeFiscale || '';
 
     /* ---- table rows ---- */
-    let totalQty = 0;
-    const itemsHtml = (sortie.exportItems || [])
-      .map((line) => {
-        const article = line.product;
-        const uniteNom = article.unit ? article.unit.name : 'pce';
-        const qty = Number(line.exitedStock);
-        totalQty += qty;
-        return `
-        <tr>
-          <td><strong>${article.name || '-'}</strong> (${uniteNom})</td>
-          <td></td>
-          <td class="center">${qty}</td>
-          <td class="center">${qty}</td>
-        </tr>`;
-      })
-      .join('');
+    const { itemsHtml, totalQty } = this.renderSortieItems(sortie);
 
     /* ---- shipping section ---- */
     let shippingLines = '';

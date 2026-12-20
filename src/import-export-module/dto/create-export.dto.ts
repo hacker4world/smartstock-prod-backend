@@ -6,6 +6,7 @@ import {
   IsArray,
   ValidateNested,
   IsNumber,
+  IsInt,
   Min,
   IsNotEmpty,
   IsEnum,
@@ -14,6 +15,18 @@ import {
 } from 'class-validator';
 import { Type, Transform, plainToInstance } from 'class-transformer';
 import { ExportType } from '../entities/export.entity';
+
+export class ExportItemWarehouseStockDto {
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  warehouseId: number;
+
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0.01)
+  exitedStock: number;
+}
 
 export class CreateExportItemDto {
   @Type(() => Number)
@@ -30,6 +43,12 @@ export class CreateExportItemDto {
   @IsNumber()
   @Min(0)
   unitPrice: number;
+
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ExportItemWarehouseStockDto)
+  warehouseStocks?: ExportItemWarehouseStockDto[];
 }
 
 export class CreateExportDto {
@@ -43,7 +62,13 @@ export class CreateExportDto {
   @IsEnum(ExportType)
   exportType: ExportType;
 
-  // --- Warehouse (required if exportType is to-warehouse) ---
+  // --- Source & destination warehouses (required if exportType is to-warehouse) ---
+  @ValidateIf((o) => o.exportType === ExportType.TO_WAREHOUSE)
+  @Type(() => Number)
+  @IsNumber()
+  @IsNotEmpty()
+  fromWarehouseId?: number;
+
   @ValidateIf((o) => o.exportType === ExportType.TO_WAREHOUSE)
   @Type(() => Number)
   @IsNumber()

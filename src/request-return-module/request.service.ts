@@ -450,10 +450,16 @@ export class RequestService {
     requestId: number,
     dto: TurnProductRequestIntoExportDto,
   ): Promise<SuccessResponse<Export>> {
-    // Fetch the request with its items, products, and construction site
+    // Fetch the request with its items, products (with linked warehouses),
+    // and construction site
     const request = await this.requestRepository.findOne({
       where: { id: requestId },
-      relations: ['requestItems', 'requestItems.product', 'constructionSite'],
+      relations: [
+        'requestItems',
+        'requestItems.product',
+        'requestItems.product.warehouseStocks',
+        'constructionSite',
+      ],
     });
 
     if (!request) {
@@ -510,7 +516,7 @@ export class RequestService {
       date: request.date,
       observation: dto.observation ?? request.observation, // override from body if provided
       exportType: ExportType.TO_CONSTRUCTION_SITE,
-      confirmed: false, // stock already deducted during request confirmation
+      confirmed: false, // stock is deducted when the export is confirmed
       withTransporter: true,
       transporterName: dto.transporterName,
       transporterMatricule: dto.transporterMatricule,
@@ -518,13 +524,44 @@ export class RequestService {
       constructionSiteName:
         request.constructionSite?.name ?? request.constructionSiteName,
       account: account,
-      exportItems: request.requestItems.map((item) =>
-        this.exportItemRepository.create({
+      exportItems: request.requestItems.map((item) => {
+        const requestedStock = Number(item.requestedStock);
+        const stocks = [...(item.product.warehouseStocks ?? [])].sort(
+          (a, b) => Number(a.warehouseId) - Number(b.warehouseId),
+        );
+        let remaining = requestedStock;
+        const allocations: Array<{
+          warehouse: { id: number };
+          exitedStock: number;
+        }> = [];
+
+        for (const stock of stocks) {
+          if (remaining <= 0) break;
+          const available = Number(stock.stock);
+          if (available <= 0) continue;
+          const take = Math.min(available, remaining);
+          allocations.push({
+            warehouse: { id: Number(stock.warehouseId) },
+            exitedStock: take,
+          });
+          remaining -= take;
+        }
+
+        // Keep the allocation sum equal to the requested quantity even when
+        // stock is insufficient; confirmation will report the shortage.
+        if (remaining > 0 && allocations.length > 0) {
+          allocations[allocations.length - 1].exitedStock += remaining;
+        }
+
+        return this.exportItemRepository.create({
           product: item.product,
-          exitedStock: item.requestedStock,
+          exitedStock: requestedStock,
           unitPrice: priceMap.get(item.product.id)!,
-        }),
-      ),
+          ...(allocations.length > 0
+            ? { warehouseStocks: allocations }
+            : {}),
+        });
+      }),
     });
 
     const savedExport = await this.exportRepository.save(exportEntity);
@@ -542,6 +579,9 @@ export class RequestService {
       relations: [
         'exportItems',
         'exportItems.product',
+        'exportItems.warehouseStocks',
+        'exportItems.warehouseStocks.warehouse',
+        'fromWarehouse',
         'warehouse',
         'constructionSite',
         'account',

@@ -12,6 +12,7 @@ import {
 } from 'class-validator';
 import { Type, Transform, plainToInstance } from 'class-transformer';
 import { ExportType } from '../entities/export.entity';
+import { ExportItemWarehouseStockDto } from './create-export.dto';
 
 export class UpdateExportItemDto {
   @IsOptional()
@@ -32,6 +33,12 @@ export class UpdateExportItemDto {
   @IsNumber()
   @Min(0)
   unitPrice: number;
+
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ExportItemWarehouseStockDto)
+  warehouseStocks?: ExportItemWarehouseStockDto[];
 }
 
 export class UpdateExportDto {
@@ -47,7 +54,12 @@ export class UpdateExportDto {
   @IsEnum(ExportType)
   exportType?: ExportType;
 
-  // --- Warehouse ---
+  // --- Warehouses (source & destination for to-warehouse) ---
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  fromWarehouseId?: number;
+
   @IsOptional()
   @Type(() => Number)
   @IsNumber()

@@ -15,6 +15,7 @@ import { ConstructionSite } from 'src/construction-site-module/entities/construc
 import { NotificationsModule } from 'src/notifications-module/notifications.module';
 import { Export } from 'src/import-export-module/entities/export.entity';
 import { ExportItem } from 'src/import-export-module/entities/export-item.entity';
+import { ExportItemWarehouse } from 'src/import-export-module/entities/export-item-warehouse.entity';
 import { Return } from './entities/return.entity';
 import { ReturnItem } from './entities/return-item.entity';
 import { DocumentModule } from 'src/common/document-generation/documents.module';
@@ -30,6 +31,7 @@ import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
       ConstructionSite,
       Export,
       ExportItem,
+      ExportItemWarehouse,
       Return,
       ReturnItem,
     ]),

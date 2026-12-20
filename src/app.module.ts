@@ -46,7 +46,7 @@ import { ScheduleModule } from '@nestjs/schedule';
         charset: 'utf8mb4',
         timezone: 'Z',
         autoLoadEntities: true,
-        synchronize: false,
+        synchronize: true,
         extra: {
           allowPublicKeyRetrieval: true,
         },

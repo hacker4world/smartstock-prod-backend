@@ -133,7 +133,6 @@ describe('ConstructionSiteService', () => {
         minimumStock: 15,
         averagePrice: 181.29,
         unit: undefined,
-        warehouse: undefined,
         category: undefined,
       };
 
@@ -174,7 +173,6 @@ describe('ConstructionSiteService', () => {
       minimumStock: 15,
       averagePrice: 181.29,
       unit: undefined,
-      warehouse: undefined,
       category: undefined,
     };
 

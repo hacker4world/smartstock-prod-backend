@@ -359,7 +359,6 @@ export class ConstructionSiteService {
         if (existing) {
           existing.quantiteLivre += Number(item.exitedStock);
         } else {
-          const primaryWarehouseStock = product.warehouseStocks?.[0];
           productMap.set(product.id, {
             id: product.id,
             name: product.name,
@@ -368,12 +367,6 @@ export class ConstructionSiteService {
             averagePrice: Number(product.averagePrice),
             unit: product.unit
               ? { id: product.unit.id, name: product.unit.name }
-              : null,
-            warehouse: primaryWarehouseStock?.warehouse
-              ? {
-                  id: primaryWarehouseStock.warehouse.id,
-                  name: primaryWarehouseStock.warehouse.name,
-                }
               : null,
             category: product.category
               ? { id: product.category.id, name: product.category.name }

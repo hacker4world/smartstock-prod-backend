@@ -31,6 +31,12 @@ class ExportFilters {
   @IsInt()
   @Min(1)
   @Type(() => Number)
+  fromWarehouseId?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Type(() => Number)
   constructionSiteId?: number;
 
   @IsOptional()

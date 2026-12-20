@@ -36,7 +36,17 @@ export class Export {
   @Column({ type: 'enum', enum: ExportType, name: 'export_type' })
   exportType: ExportType;
 
-  // --- Warehouse relation (for to-warehouse) ---
+  // --- Warehouse relations (for to-warehouse) ---
+  /** Source depot the stock is moved out of (interne au dépôt). */
+  @ManyToOne(() => Warehouse, {
+    nullable: true,
+    eager: true,
+    onDelete: 'SET NULL',
+  })
+  @JoinColumn({ name: 'fromWarehouseId' })
+  fromWarehouse: Warehouse | null;
+
+  /** Destination depot the stock is moved into (interne au dépôt). */
   @ManyToOne(() => Warehouse, {
     nullable: true,
     eager: true,

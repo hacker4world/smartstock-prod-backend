@@ -34,9 +34,6 @@ export class SiteProductDto {
   unit: { id: number; name: string } | null;
 
   @IsOptional()
-  warehouse: { id: number; name: string } | null;
-
-  @IsOptional()
   category: { id: number; name: string } | null;
 
   // Total quantity delivered to the site through confirmed exports
