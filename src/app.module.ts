@@ -20,6 +20,7 @@ import { RolesModule } from './roles-module/roles.module';
 import { TvaModule } from './tva-module/tva.module';
 import { PurchaseRequestModule } from './purchase-request-module/purchase-request.module';
 import { PermissionsModule } from './common/permissions/permissions.module';
+import { AiModule } from './common/ai/ai.module';
 import { ScheduleModule } from '@nestjs/schedule';
 
 @Module({
@@ -31,6 +32,7 @@ import { ScheduleModule } from '@nestjs/schedule';
 
     SharedJwtModule,
     PermissionsModule,
+    AiModule,
     ScheduleModule.forRoot(),
 
     // Configure TypeORM connection to MySQL
