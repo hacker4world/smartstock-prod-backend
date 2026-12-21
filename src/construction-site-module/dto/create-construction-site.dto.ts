@@ -1,4 +1,4 @@
-import { IsString, IsNotEmpty, IsInt } from 'class-validator';
+import { IsString, IsNotEmpty, IsInt, IsArray, ArrayNotEmpty } from 'class-validator';
 import { LocationFieldsDto } from '../../common/dto/location-fields.dto';
 
 export class CreateConstructionSiteDto extends LocationFieldsDto {
@@ -10,7 +10,8 @@ export class CreateConstructionSiteDto extends LocationFieldsDto {
   @IsNotEmpty()
   address: string;
 
-  @IsInt()
-  @IsNotEmpty()
-  managerId: number;
+  @IsArray()
+  @ArrayNotEmpty()
+  @IsInt({ each: true })
+  managerIds: number[];
 }

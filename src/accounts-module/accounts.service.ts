@@ -114,7 +114,7 @@ export class AccountsService {
         : Promise.resolve([] as Return[]),
       wants('constructionSites')
         ? this.constructionSiteRepository.find({
-            where: { manager: { id } },
+            where: { managers: { id } },
             order: { createdAt: 'DESC' },
             take: 10,
           })
@@ -123,7 +123,9 @@ export class AccountsService {
       this.exportRepository.count({ where: { account: { id } } }),
       this.requestRepository.count({ where: { account: { id } } }),
       this.returnRepository.count({ where: { account: { id } } }),
-      this.constructionSiteRepository.count({ where: { manager: { id } } }),
+      this.constructionSiteRepository.count({
+        where: { managers: { id } },
+      }),
     ]);
 
     return successResponse(

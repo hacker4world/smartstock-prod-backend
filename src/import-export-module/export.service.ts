@@ -582,6 +582,7 @@ export class ExportService {
     const exportData: DeepPartial<Export> = {
       date: createExportDto.date, // string — TypeORM converts it, matching ImportService pattern
       observation: createExportDto.observation,
+      shippingMethod: createExportDto.shippingMethod,
       confirmed: false,
       exportType: createExportDto.exportType,
       fromWarehouse: createExportDto.fromWarehouseId
@@ -787,6 +788,9 @@ export class ExportService {
     }
     if (updateExportDto.observation !== undefined) {
       exportEntity.observation = updateExportDto.observation;
+    }
+    if (updateExportDto.shippingMethod !== undefined) {
+      exportEntity.shippingMethod = updateExportDto.shippingMethod;
     }
     if (updateExportDto.exportType !== undefined) {
       exportEntity.exportType = updateExportDto.exportType;

@@ -18,6 +18,7 @@ import { RequestReturnModule } from './request-return-module/request-return.modu
 import { EventsModule } from './events-module/events.module';
 import { RolesModule } from './roles-module/roles.module';
 import { TvaModule } from './tva-module/tva.module';
+import { PurchaseRequestModule } from './purchase-request-module/purchase-request.module';
 import { PermissionsModule } from './common/permissions/permissions.module';
 import { ScheduleModule } from '@nestjs/schedule';
 
@@ -67,6 +68,7 @@ import { ScheduleModule } from '@nestjs/schedule';
     EventsModule,
     RolesModule,
     TvaModule,
+    PurchaseRequestModule,
   ],
   controllers: [AppController],
   providers: [AppService],

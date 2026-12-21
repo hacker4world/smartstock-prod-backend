@@ -2,8 +2,8 @@ import {
   Entity,
   PrimaryGeneratedColumn,
   Column,
-  ManyToOne,
-  JoinColumn,
+  ManyToMany,
+  JoinTable,
   CreateDateColumn,
   UpdateDateColumn,
 } from 'typeorm';
@@ -48,9 +48,13 @@ export class ConstructionSite {
   })
   status: ConstructionSiteStatus;
 
-  @ManyToOne(() => Account, { nullable: true, onDelete: 'SET NULL' })
-  @JoinColumn({ name: 'manager_id' })
-  manager: Account;
+  @ManyToMany(() => Account)
+  @JoinTable({
+    name: 'construction_site_managers',
+    joinColumn: { name: 'constructionSiteId', referencedColumnName: 'id' },
+    inverseJoinColumn: { name: 'managerId', referencedColumnName: 'id' },
+  })
+  managers: Account[];
 
   @CreateDateColumn()
   createdAt: Date;

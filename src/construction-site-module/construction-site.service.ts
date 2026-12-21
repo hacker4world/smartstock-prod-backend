@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ConfigService } from '@nestjs/config';
-import { Repository, ILike } from 'typeorm';
+import { Repository, In } from 'typeorm';
 import {
   ConstructionSite,
   ConstructionSiteStatus,
@@ -44,20 +44,15 @@ export class ConstructionSiteService {
   async create(
     createConstructionSiteDto: CreateConstructionSiteDto,
   ): Promise<SuccessResponse<ConstructionSite>> {
-    const { managerId, ...siteData } = createConstructionSiteDto;
+    const { managerIds, ...siteData } = createConstructionSiteDto;
 
-    const manager = await this.accountRepository.findOne({
-      where: { id: managerId },
-    });
-    if (!manager) {
-      throw new NotFoundException(`Compte avec l'ID ${managerId} introuvable`);
-    }
+    const managers = await this.resolveManagers(managerIds);
 
     const location = normalizeLocation(siteData);
     const constructionSite = this.constructionSiteRepository.create({
       ...siteData,
       ...location,
-      manager,
+      managers,
       status: ConstructionSiteStatus.NOT_STARTED,
     });
     const savedSite =
@@ -67,7 +62,7 @@ export class ConstructionSiteService {
 
   async findAll(): Promise<SuccessResponse<ConstructionSite[]>> {
     const sites = await this.constructionSiteRepository.find({
-      relations: ['manager'],
+      relations: ['managers'],
       order: { createdAt: 'DESC' },
     });
     return successResponse(sites, 'Chantiers récupérés avec succès');
@@ -76,7 +71,7 @@ export class ConstructionSiteService {
   /** Builds an .xlsx workbook containing every construction site. */
   async exportToExcel(): Promise<Buffer> {
     const sites = await this.constructionSiteRepository.find({
-      relations: ['manager'],
+      relations: ['managers'],
       order: { name: 'ASC' },
     });
 
@@ -86,7 +81,7 @@ export class ConstructionSiteService {
         { header: 'ID', key: 'id', width: 8 },
         { header: 'Nom', key: 'name', width: 34 },
         { header: 'Adresse', key: 'address', width: 34 },
-        { header: 'Responsable', key: 'manager', width: 28 },
+        { header: 'Responsables', key: 'managers', width: 36 },
         {
           header: 'Date de création',
           key: 'createdAt',
@@ -104,9 +99,12 @@ export class ConstructionSiteService {
         id: site.id,
         name: site.name,
         address: site.address ?? '',
-        manager: site.manager
-          ? `${site.manager.firstname} ${site.manager.lastname}`.trim()
-          : '',
+        managers: (site.managers ?? [])
+          .map((manager) =>
+            `${manager.firstname} ${manager.lastname}`.trim(),
+          )
+          .filter(Boolean)
+          .join(', '),
         createdAt: site.createdAt,
         updatedAt: site.updatedAt,
       })),
@@ -130,30 +128,38 @@ export class ConstructionSiteService {
       pageSize = maxPageSize;
     }
 
-    const where: any = {};
+    const filters = listConstructionSiteDto.filters;
 
-    if (listConstructionSiteDto.filters) {
-      if (listConstructionSiteDto.filters.name) {
-        where.name = ILike(`%${listConstructionSiteDto.filters.name}%`);
+    const qb = this.constructionSiteRepository
+      .createQueryBuilder('site')
+      .leftJoinAndSelect('site.managers', 'manager')
+      .orderBy('site.createdAt', 'DESC')
+      .skip((page - 1) * pageSize)
+      .take(pageSize);
+
+    if (filters) {
+      if (filters.name) {
+        qb.andWhere('site.name LIKE :name', {
+          name: `%${filters.name}%`,
+        });
       }
-      if (listConstructionSiteDto.filters.address) {
-        where.address = ILike(`%${listConstructionSiteDto.filters.address}%`);
+      if (filters.address) {
+        qb.andWhere('site.address LIKE :address', {
+          address: `%${filters.address}%`,
+        });
       }
-      if (listConstructionSiteDto.filters.managerId) {
-        where.manager = { id: listConstructionSiteDto.filters.managerId };
+      if (filters.managerId) {
+        qb.andWhere(
+          'EXISTS (SELECT 1 FROM construction_site_managers csm WHERE csm.constructionSiteId = site.id AND csm.managerId = :managerId)',
+          { managerId: filters.managerId },
+        );
       }
-      if (listConstructionSiteDto.filters.status) {
-        where.status = listConstructionSiteDto.filters.status;
+      if (filters.status) {
+        qb.andWhere('site.status = :status', { status: filters.status });
       }
     }
 
-    const [items, total] = await this.constructionSiteRepository.findAndCount({
-      where,
-      relations: ['manager'],
-      order: { createdAt: 'DESC' },
-      skip: (page - 1) * pageSize,
-      take: pageSize,
-    });
+    const [items, total] = await qb.getManyAndCount();
 
     const lastPage = page * pageSize >= total;
 
@@ -166,7 +172,7 @@ export class ConstructionSiteService {
   async findOne(id: number): Promise<SuccessResponse<ConstructionSite>> {
     const site = await this.constructionSiteRepository.findOne({
       where: { id },
-      relations: ['manager'],
+      relations: ['managers'],
     });
     if (!site) {
       throw new NotFoundException(`Chantier avec l'ID ${id} introuvable`);
@@ -180,24 +186,35 @@ export class ConstructionSiteService {
   ): Promise<SuccessResponse<ConstructionSite>> {
     const site = await this.findOne(id);
 
-    const { managerId, ...siteData } = updateConstructionSiteDto;
+    const { managerIds, ...siteData } = updateConstructionSiteDto;
 
-    if (managerId !== undefined) {
-      const manager = await this.accountRepository.findOne({
-        where: { id: managerId },
-      });
-      if (!manager) {
-        throw new NotFoundException(
-          `Compte avec l'ID ${managerId} introuvable`,
-        );
-      }
-      (site.data as any).manager = manager;
+    if (managerIds !== undefined) {
+      const managers = await this.resolveManagers(managerIds);
+      (site.data as any).managers = managers;
     }
 
     const location = normalizeLocation(siteData, site.data);
     Object.assign(site.data, siteData, location);
     const updatedSite = await this.constructionSiteRepository.save(site.data);
     return successResponse(updatedSite, 'Chantier mis à jour avec succès');
+  }
+
+  /** Resolves every given account id, throwing when at least one is missing. */
+  private async resolveManagers(managerIds: number[]): Promise<Account[]> {
+    const uniqueIds = [...new Set(managerIds)];
+    const managers = await this.accountRepository.find({
+      where: { id: In(uniqueIds) },
+    });
+
+    const foundIds = new Set(managers.map((manager) => manager.id));
+    const missingIds = uniqueIds.filter((id) => !foundIds.has(id));
+    if (missingIds.length > 0) {
+      throw new NotFoundException(
+        `Compte(s) avec l'ID ${missingIds.join(', ')} introuvable(s)`,
+      );
+    }
+
+    return managers;
   }
 
   async remove(id: number): Promise<SuccessResponse<null>> {
@@ -303,7 +320,8 @@ export class ConstructionSiteService {
    * `MANAGE_ALL_CONSTRUCTION_SITES` permission), all construction sites are
    * returned instead of only the ones the account manages.
    *
-   * Otherwise, only sites whose manager is the given account are returned.
+   * Otherwise, only sites whose managers include the given account are
+   * returned.
    */
   async findSitesByAccount(
     accountId: number,
@@ -311,17 +329,23 @@ export class ConstructionSiteService {
   ): Promise<SuccessResponse<ConstructionSite[]>> {
     if (manageAll) {
       const allSites = await this.constructionSiteRepository.find({
-        relations: ['manager'],
+        relations: ['managers'],
         order: { createdAt: 'DESC' },
       });
       return successResponse(allSites, 'Chantiers récupérés avec succès');
     }
 
-    const managedSites = await this.constructionSiteRepository.find({
-      where: { manager: { id: accountId } },
-      relations: ['manager'],
-      order: { createdAt: 'DESC' },
-    });
+    // Filter with an EXISTS subquery so the joined `managers` relation still
+    // hydrates every manager of each matched site (not only the account).
+    const managedSites = await this.constructionSiteRepository
+      .createQueryBuilder('site')
+      .leftJoinAndSelect('site.managers', 'manager')
+      .where(
+        'EXISTS (SELECT 1 FROM construction_site_managers csm WHERE csm.constructionSiteId = site.id AND csm.managerId = :accountId)',
+        { accountId },
+      )
+      .orderBy('site.createdAt', 'DESC')
+      .getMany();
 
     return successResponse(managedSites, 'Chantiers récupérés avec succès');
   }

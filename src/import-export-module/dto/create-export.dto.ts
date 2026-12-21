@@ -59,6 +59,10 @@ export class CreateExportDto {
   @IsString()
   observation?: string;
 
+  @IsString()
+  @IsNotEmpty()
+  shippingMethod: string;
+
   @IsEnum(ExportType)
   exportType: ExportType;
 

@@ -249,6 +249,7 @@ describe('ExportService per-warehouse stock', () => {
     await service.create({
       date: '2026-12-20',
       exportType: ExportType.TO_CONSTRUCTION_SITE,
+      shippingMethod: 'Transporteur externe',
       constructionSiteId: 3,
       transporterName: 'Ali',
       transporterMatricule: '1234',
@@ -268,6 +269,7 @@ describe('ExportService per-warehouse stock', () => {
 
     expect(exportRepository.create).toHaveBeenCalledWith(
       expect.objectContaining({
+        shippingMethod: 'Transporteur externe',
         exportItems: [
           expect.objectContaining({
             exitedStock: 8,
@@ -297,6 +299,7 @@ describe('ExportService per-warehouse stock', () => {
       service.create({
         date: '2026-12-20',
         exportType: ExportType.TO_CONSTRUCTION_SITE,
+        shippingMethod: 'Nos propres moyens',
         constructionSiteId: 3,
         transporterName: 'Ali',
         transporterMatricule: '1234',

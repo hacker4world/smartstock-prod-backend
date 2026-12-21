@@ -30,6 +30,14 @@ export class Export {
   @Column({ type: 'varchar', length: 500, nullable: true })
   observation: string;
 
+  @Column({
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+    name: 'shipping_method',
+  })
+  shippingMethod: string | null;
+
   @Column({ type: 'boolean', default: false })
   confirmed: boolean;
 

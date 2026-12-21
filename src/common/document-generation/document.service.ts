@@ -9,6 +9,7 @@ import {
   ExportType,
 } from 'src/import-export-module/entities/export.entity';
 import { Return } from 'src/request-return-module/entities/return.entity';
+import { PurchaseRequest } from 'src/purchase-request-module/entities/purchase-request.entity';
 import { CompanyConfig, companyConfig } from './company-config';
 
 @Injectable()
@@ -466,7 +467,7 @@ export class DocumentService {
 
     if (sortie.exportType === ExportType.TO_CONSTRUCTION_SITE) {
       shippingLines = `
-        <strong>Méthode d'expédition:</strong> Nos propres moyens<br>
+        <strong>Méthode d'expédition:</strong> ${sortie.shippingMethod || 'Nos propres moyens'}<br>
         <strong>Transporteur:</strong> ${sortie.transporterName || '-'}<br>
         <strong>Matricule voiture:</strong> ${sortie.transporterMatricule || '-'}`;
     } else if (sortie.exportType === ExportType.TO_WAREHOUSE) {
@@ -474,7 +475,7 @@ export class DocumentService {
         ? `<strong>Dépôt source:</strong> ${sortie.fromWarehouse.name}<br>`
         : '';
       shippingLines = `
-        ${sourceLine}<strong>Méthode d'expédition:</strong> Nos propres moyens<br>
+        ${sourceLine}<strong>Méthode d'expédition:</strong> ${sortie.shippingMethod || 'Nos propres moyens'}<br>
         <strong>Transporteur:</strong> ${sortie.transporterName || '-'}<br>
         <strong>Matricule voiture:</strong> ${sortie.transporterMatricule || '-'}`;
     }
@@ -577,12 +578,12 @@ export class DocumentService {
 
     if (sortie.withTransporter) {
       shippingLines = `
-        <strong>Méthode d'expédition:</strong> Client<br>
+        <strong>Méthode d'expédition:</strong> ${sortie.shippingMethod || 'Client'}<br>
         <strong>Transporteur:</strong> ${sortie.transporterName || '-'}<br>
         <strong>Matricule voiture:</strong> ${sortie.transporterMatricule || '-'}`;
     } else {
       shippingLines = `
-        <strong>Méthode d'expédition:</strong> Client<br>
+        <strong>Méthode d'expédition:</strong> ${sortie.shippingMethod || 'Client'}<br>
         <strong>Nom du client:</strong> ${sortie.clientName || destNom}`;
     }
 
@@ -761,6 +762,100 @@ export class DocumentService {
           <td style="text-align:left">Total</td>
           <td>${totalQty}</td>
           <td></td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+
+  <!-- ===== SIGNATURE / CACHET ===== -->
+  ${this.signatureHtml()}
+
+  <!-- ===== FOOTER ===== -->
+  ${this.footerHtml()}
+
+</body></html>`;
+  }
+
+  /* ================================================================== */
+  /*  5. Demande d'Achat (DA) from DemandeAchat                          */
+  /* ================================================================== */
+
+  async generateDemandeAchatHtml(
+    demandeAchat: PurchaseRequest,
+  ): Promise<string> {
+    const conf = this.companyConfig;
+    const docNum = this.generateDocNum(demandeAchat.id);
+    const dateFr = this.toFrenchDate(demandeAchat.date.toString());
+
+    /* ---- table rows ---- */
+    let totalQty = 0;
+    const itemsHtml = (demandeAchat.purchaseRequestItems || [])
+      .map((item) => {
+        const article = item.product;
+        const uniteNom = article?.unit ? article.unit.name : 'pce';
+        const qty = Number(item.desiredStock);
+        totalQty += qty;
+        return `
+        <tr>
+          <td><strong>${article?.name || '-'}</strong> (${uniteNom})</td>
+          <td class="center">${this.formatNumber(qty)}</td>
+        </tr>`;
+      })
+      .join('');
+
+    return `<!DOCTYPE html><html><head><meta charset="UTF-8">
+<style>${this.deliveryCss()}</style>
+</head>
+<body>
+
+  <!-- ===== TOP HEADER ===== -->
+  <div class="top-header">
+    <div class="logo-area">
+      ${this.logoImgTag(85)}
+    </div>
+    <div class="title-area">
+      <div class="doc-title">Demande d'Achat N°${docNum}</div>
+      <div class="meta">
+        Date : ${dateFr}
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== SOCIÉTÉ + DEMANDE ===== -->
+  <div class="info-row">
+    <div class="info-box expediteur">
+      <div class="box-label">Société</div>
+      <div class="company-name">${conf.name}</div>
+      ${conf.address.join('<br>')}<br><br>
+      Tél.: ${conf.tel}<br>
+      Email: ${conf.email}<br>
+      Web: ${conf.web}
+    </div>
+    <div class="info-box">
+      <div class="box-label">Demande d'achat</div>
+      <strong>N°${docNum}</strong><br>
+      Date : ${dateFr}<br>
+      ${demandeAchat.observation ? `Observation : ${demandeAchat.observation}` : ''}
+    </div>
+  </div>
+
+  <!-- ===== TABLE (flex-grow to fill page) ===== -->
+  <div class="table-wrapper">
+    <table class="items-table">
+      <thead>
+        <tr>
+          <th style="width:65%">Désignation</th>
+          <th style="width:35%">Stock souhaité</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${itemsHtml}
+        <tr class="spacer-row"><td></td><td></td></tr>
+      </tbody>
+      <tfoot>
+        <tr>
+          <td style="text-align:left">Total</td>
+          <td>${this.formatNumber(totalQty)}</td>
         </tr>
       </tfoot>
     </table>

@@ -6,6 +6,7 @@ import { DocumentService } from './document.service';
 import { ProductRequest } from 'src/request-return-module/entities/request.entity';
 import { Export } from 'src/import-export-module/entities/export.entity';
 import { Return } from 'src/request-return-module/entities/return.entity';
+import { PurchaseRequest } from 'src/purchase-request-module/entities/purchase-request.entity';
 import { getUploadsDir } from '../multer/multer.config';
 
 export type DocumentType =
@@ -13,8 +14,13 @@ export type DocumentType =
   | 'bande_commande'
   | 'bande_livraison'
   | 'bon_de_retour'
+  | 'demande_achat'
   | 'documents_zip';
-export type PdfType = 'fiche_expedition' | 'bande_livraison' | 'bon_de_retour';
+export type PdfType =
+  | 'fiche_expedition'
+  | 'bande_livraison'
+  | 'bon_de_retour'
+  | 'demande_achat';
 
 export interface GeneratedPdfInfo {
   type: DocumentType;
@@ -140,5 +146,33 @@ export class PdfGenerationService {
 
     const stat = fs.statSync(filePath);
     return { type: 'bon_de_retour', filename, path: filePath, size: stat.size };
+  }
+
+  /**
+   * Génère la Demande d'Achat (DA) pour une demande d'achat confirmée.
+   * Appelé lors de la confirmation d'une DemandeAchat.
+   */
+  async generateDemandeAchatForPurchaseRequest(
+    demandeAchat: PurchaseRequest,
+  ): Promise<GeneratedPdfInfo> {
+    const dir = getUploadsDir('achats', demandeAchat.id);
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+
+    const filename = `demande_achat_${Date.now()}.html`;
+    const filePath = path.join(dir, filename);
+    const html =
+      await this.documentService.generateDemandeAchatHtml(demandeAchat);
+
+    await this.writeHtmlFile(html, filePath);
+
+    const stat = fs.statSync(filePath);
+    return {
+      type: 'demande_achat',
+      filename,
+      path: filePath,
+      size: stat.size,
+    };
   }
 }

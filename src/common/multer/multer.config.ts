@@ -42,7 +42,7 @@ export const multerOptions = {
 };
 
 export function getUploadsDir(
-  type: 'entrees' | 'sorties' | 'demandes' | 'retours',
+  type: 'entrees' | 'sorties' | 'demandes' | 'retours' | 'achats',
   id: number,
 ): string {
   return path.join(uploadsDir, type, String(id));

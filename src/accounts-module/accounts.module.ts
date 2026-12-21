@@ -1,9 +1,12 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Account } from './entities/account.entity';
+import { PasswordResetRequest } from './entities/password-reset-request.entity';
 import { Role } from '../roles-module/entities/Role.entity';
 import { AccountsController } from './accounts.controller';
+import { PasswordResetController } from './password-reset.controller';
 import { AccountsService } from './accounts.service';
+import { PasswordResetService } from './password-reset.service';
 import { SharedJwtModule } from '../common/jwt/jwt.module';
 import { NotificationsModule } from 'src/notifications-module/notifications.module';
 import { ConstructionSite } from 'src/construction-site-module/entities/construction-site.entity';
@@ -17,6 +20,7 @@ import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
   imports: [
     TypeOrmModule.forFeature([
       Account,
+      PasswordResetRequest,
       Role,
       Import,
       Export,
@@ -27,8 +31,8 @@ import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
     SharedJwtModule,
     NotificationsModule,
   ],
-  controllers: [AccountsController],
-  providers: [AccountsService, JwtAuthGuard],
+  controllers: [AccountsController, PasswordResetController],
+  providers: [AccountsService, PasswordResetService, JwtAuthGuard],
   exports: [AccountsService],
 })
 export class AccountsModule {}

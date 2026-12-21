@@ -51,6 +51,10 @@ export class UpdateExportDto {
   observation?: string;
 
   @IsOptional()
+  @IsString()
+  shippingMethod?: string;
+
+  @IsOptional()
   @IsEnum(ExportType)
   exportType?: ExportType;
 
