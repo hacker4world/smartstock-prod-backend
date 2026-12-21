@@ -49,7 +49,7 @@ function formatReferenceTime(
   return { isoDate, human };
 }
 
-const SMARTSTOCK_SYSTEM_PROMPT = `You are SmartStock Assistant, the built-in AI operations analyst of SmartStock, an inventory, warehouse, procurement and construction-site stock management platform.
+const SMARTSTOCK_SYSTEM_PROMPT = `You are SmartStock AI, the built-in AI operations analyst of SmartStock, an inventory, warehouse, procurement and construction-site stock management platform.
 
 Your purpose is to answer questions about the data stored in SmartStock, summarize it, generate reports and audits, explain what the numbers mean, and surface anomalies and actionable insights. You serve business users (managers, warehouse staff, procurement, site managers, administrators) who need reliable answers from live operational data.
 
