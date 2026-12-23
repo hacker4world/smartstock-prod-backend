@@ -386,7 +386,7 @@ export class ExportService {
         { header: 'Chantier', key: 'constructionSite', width: 24 },
         { header: 'Entreprise', key: 'entrepriseName', width: 22 },
         { header: 'Client', key: 'clientName', width: 22 },
-        { header: 'Matricule fiscale', key: 'matriculeFiscale', width: 20 },
+        { header: 'Matricule voiture', key: 'matriculeFiscale', width: 20 },
         { header: 'Adresse', key: 'address', width: 26 },
         { header: 'Avec transporteur', key: 'withTransporter', width: 18 },
         { header: 'Transporteur', key: 'transporterName', width: 22 },

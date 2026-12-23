@@ -7,6 +7,7 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  Req,
   StreamableFile,
   UseGuards,
 } from '@nestjs/common';
@@ -19,6 +20,9 @@ import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
 import { PermissionsGuard } from 'src/common/guards/permissions.guard';
 import { RequirePermission } from 'src/common/decorators/require-permission.decorator';
 import { PermissionName } from 'src/roles-module/permission.enum';
+import { Account } from 'src/accounts-module/entities/account.entity';
+import { assertPermission } from 'src/common/utils/permission-check';
+import type { Request } from 'express';
 
 @Controller('purchase-requests')
 export class PurchaseRequestController {
@@ -28,7 +32,7 @@ export class PurchaseRequestController {
 
   @Post()
   @UseGuards(PermissionsGuard)
-  @RequirePermission(PermissionName.CREATE_PURCHASE_REQUEST)
+  @RequirePermission(PermissionName.CREATE_PENDING_PURCHASE_REQUEST)
   create(
     @Body() createDto: CreatePurchaseRequestDto,
   ): Promise<SuccessResponse<PurchaseRequest>> {
@@ -36,8 +40,15 @@ export class PurchaseRequestController {
   }
 
   @Post('list')
-  @UseGuards(JwtAuthGuard)
-  list(@Body() listDto: ListPurchaseRequestDto): Promise<
+  @UseGuards(PermissionsGuard)
+  @RequirePermission([
+    PermissionName.ACCESS_PENDING_PURCHASE_REQUESTS_PAGE,
+    PermissionName.ACCESS_CONFIRMED_PURCHASE_REQUESTS_PAGE,
+  ])
+  list(
+    @Req() req: Request,
+    @Body() listDto: ListPurchaseRequestDto,
+  ): Promise<
     SuccessResponse<{
       items: PurchaseRequest[];
       total: number;
@@ -46,11 +57,30 @@ export class PurchaseRequestController {
       lastPage: boolean;
     }>
   > {
+    const account = req['user'] as Account;
+    const confirmed = listDto.filters?.confirmed;
+
+    if (confirmed === true) {
+      assertPermission(
+        account,
+        PermissionName.ACCESS_CONFIRMED_PURCHASE_REQUESTS_PAGE,
+      );
+    } else if (confirmed === false) {
+      assertPermission(
+        account,
+        PermissionName.ACCESS_PENDING_PURCHASE_REQUESTS_PAGE,
+      );
+    } else {
+      assertPermission(account, PermissionName.ACCESS_PENDING_PURCHASE_REQUESTS_PAGE);
+      assertPermission(account, PermissionName.ACCESS_CONFIRMED_PURCHASE_REQUESTS_PAGE);
+    }
+
     return this.purchaseRequestService.findFiltered(listDto);
   }
 
   @Get('export/excel')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(PermissionsGuard)
+  @RequirePermission(PermissionName.EXPORT_CONFIRMED_PURCHASE_REQUEST)
   async exportToExcel(): Promise<StreamableFile> {
     const buffer = await this.purchaseRequestService.exportToExcel();
     const date = new Date().toISOString().slice(0, 10);
@@ -64,16 +94,28 @@ export class PurchaseRequestController {
 
   @Get(':id')
   @UseGuards(PermissionsGuard)
-  @RequirePermission(PermissionName.VIEW_PURCHASE_REQUEST)
-  findOne(
+  @RequirePermission([
+    PermissionName.VIEW_PENDING_PURCHASE_REQUEST,
+    PermissionName.VIEW_CONFIRMED_PURCHASE_REQUEST,
+  ])
+  async findOne(
+    @Req() req: Request,
     @Param('id', ParseIntPipe) id: number,
   ): Promise<SuccessResponse<PurchaseRequest>> {
-    return this.purchaseRequestService.findOne(id);
+    const account = req['user'] as Account;
+    const response = await this.purchaseRequestService.findOne(id);
+    assertPermission(
+      account,
+      response.data.confirmed
+        ? PermissionName.VIEW_CONFIRMED_PURCHASE_REQUEST
+        : PermissionName.VIEW_PENDING_PURCHASE_REQUEST,
+    );
+    return response;
   }
 
   @Patch(':id/confirm')
   @UseGuards(PermissionsGuard)
-  @RequirePermission(PermissionName.CONFIRM_PURCHASE_REQUEST)
+  @RequirePermission(PermissionName.CONFIRM_PENDING_PURCHASE_REQUEST)
   confirm(
     @Param('id', ParseIntPipe) id: number,
   ): Promise<SuccessResponse<PurchaseRequest>> {
@@ -82,7 +124,7 @@ export class PurchaseRequestController {
 
   @Delete(':id')
   @UseGuards(PermissionsGuard)
-  @RequirePermission(PermissionName.DENY_PURCHASE_REQUEST)
+  @RequirePermission(PermissionName.DELETE_PENDING_PURCHASE_REQUEST)
   deny(
     @Param('id', ParseIntPipe) id: number,
   ): Promise<SuccessResponse<null>> {

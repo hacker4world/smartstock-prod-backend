@@ -25,6 +25,7 @@ import { PermissionsGuard } from 'src/common/guards/permissions.guard';
 import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
 import { RequirePermission } from 'src/common/decorators/require-permission.decorator';
 import { PermissionName } from 'src/roles-module/permission.enum';
+import { assertPermission } from 'src/common/utils/permission-check';
 import { Account } from 'src/accounts-module/entities/account.entity';
 import type { Request } from 'express';
 
@@ -33,6 +34,8 @@ export class ProductRequestController {
   constructor(private readonly productRequestService: RequestService) {}
 
   @Post()
+  @UseGuards(PermissionsGuard)
+  @RequirePermission(PermissionName.ACCESS_PENDING_REQUESTS_PAGE)
   async create(
     @Body() createDto: CreateProductRequestDto,
   ): Promise<SuccessResponse<ProductRequest>> {
@@ -59,8 +62,15 @@ export class ProductRequestController {
   }
 
   @Post('list')
-  @UseGuards(JwtAuthGuard)
-  async list(@Body() listDto: ListProductRequestDto): Promise<
+  @UseGuards(PermissionsGuard)
+  @RequirePermission([
+    PermissionName.ACCESS_PENDING_REQUESTS_PAGE,
+    PermissionName.ACCESS_CONFIRMED_REQUESTS_PAGE,
+  ])
+  async list(
+    @Req() req: Request,
+    @Body() listDto: ListProductRequestDto,
+  ): Promise<
     SuccessResponse<{
       items: ProductRequest[];
       total: number;
@@ -69,11 +79,26 @@ export class ProductRequestController {
       lastPage: boolean;
     }>
   > {
+    const account = req['user'] as Account;
+    const confirmed = listDto.filters?.confirmed;
+
+    if (confirmed === true) {
+      assertPermission(account, PermissionName.ACCESS_CONFIRMED_REQUESTS_PAGE);
+    } else if (confirmed === false) {
+      assertPermission(account, PermissionName.ACCESS_PENDING_REQUESTS_PAGE);
+    } else {
+      // Without a status filter the result spans both lists, so both page
+      // permissions are required.
+      assertPermission(account, PermissionName.ACCESS_PENDING_REQUESTS_PAGE);
+      assertPermission(account, PermissionName.ACCESS_CONFIRMED_REQUESTS_PAGE);
+    }
+
     return this.productRequestService.findFiltered(listDto);
   }
 
   @Get('export/excel')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(PermissionsGuard)
+  @RequirePermission(PermissionName.EXPORT_CONFIRMED_REQUEST)
   async exportToExcel(): Promise<StreamableFile> {
     const buffer = await this.productRequestService.exportToExcel();
     const date = new Date().toISOString().slice(0, 10);
@@ -116,16 +141,28 @@ export class ProductRequestController {
 
   @Get(':id')
   @UseGuards(PermissionsGuard)
-  @RequirePermission(PermissionName.VIEW_REQUEST)
+  @RequirePermission([
+    PermissionName.VIEW_PENDING_REQUEST,
+    PermissionName.VIEW_CONFIRMED_REQUEST,
+  ])
   async findOne(
+    @Req() req: Request,
     @Param('id', ParseIntPipe) id: number,
   ): Promise<SuccessResponse<ProductRequest>> {
-    return this.productRequestService.findOne(id);
+    const account = req['user'] as Account;
+    const response = await this.productRequestService.findOne(id);
+    assertPermission(
+      account,
+      response.data.confirmed
+        ? PermissionName.VIEW_CONFIRMED_REQUEST
+        : PermissionName.VIEW_PENDING_REQUEST,
+    );
+    return response;
   }
 
   @Patch(':id/confirm')
   @UseGuards(PermissionsGuard)
-  @RequirePermission(PermissionName.CONFIRM_REQUEST)
+  @RequirePermission(PermissionName.CONFIRM_PENDING_REQUEST)
   async confirm(
     @Param('id', ParseIntPipe) id: number,
   ): Promise<SuccessResponse<ProductRequest>> {
@@ -134,7 +171,7 @@ export class ProductRequestController {
 
   @Post(':id/turn-into-export')
   @UseGuards(PermissionsGuard)
-  @RequirePermission(PermissionName.ACCESS_REQUESTS_PAGE)
+  @RequirePermission(PermissionName.CONVERT_CONFIRMED_REQUEST)
   async turnIntoExport(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: TurnProductRequestIntoExportDto,
@@ -144,7 +181,7 @@ export class ProductRequestController {
 
   @Delete(':id')
   @UseGuards(PermissionsGuard)
-  @RequirePermission(PermissionName.DENY_REQUEST)
+  @RequirePermission(PermissionName.DELETE_PENDING_REQUEST)
   async remove(
     @Param('id', ParseIntPipe) id: number,
   ): Promise<SuccessResponse<null>> {

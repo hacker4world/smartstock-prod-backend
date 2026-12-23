@@ -619,7 +619,7 @@ export class DocumentService {
     <div class="info-box">
       <div class="box-label">Destinataire</div>
       <strong>${destNom}</strong><br>
-      ${destAdresse}${destMatricule ? `<br>Matricule fiscal: ${destMatricule}` : ''}
+      ${destAdresse}${destMatricule ? `<br>Matricule voiture: ${destMatricule}` : ''}
     </div>
   </div>
 

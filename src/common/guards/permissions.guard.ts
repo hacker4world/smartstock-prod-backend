@@ -28,16 +28,19 @@ export class PermissionsGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    // 1. Read the required permission from the route metadata
-    const requiredPermission = this.reflector.getAllAndOverride<PermissionName>(
-      PERMISSION_KEY,
-      [context.getHandler(), context.getClass()],
-    );
+    // 1. Read the required permission(s) from the route metadata
+    const requiredPermission = this.reflector.getAllAndOverride<
+      PermissionName | PermissionName[]
+    >(PERMISSION_KEY, [context.getHandler(), context.getClass()]);
 
     // If no @RequirePermission decorator is present, allow the request through
     if (!requiredPermission) {
       return true;
     }
+
+    const requiredPermissions = Array.isArray(requiredPermission)
+      ? requiredPermission
+      : [requiredPermission];
 
     // 2. Extract and verify the JWT
     const request = context.switchToHttp().getRequest<Request>();
@@ -78,13 +81,15 @@ export class PermissionsGuard implements CanActivate {
       );
     }
 
-    // 4. Check the permission
-    const hasPermission = account.role.permissions?.some(
-      (p) => p.name === requiredPermission,
+    // 4. Check the permission (any of the listed permissions is enough)
+    const hasPermission = requiredPermissions.some((permission) =>
+      account.role.permissions?.some((p) => p.name === permission),
     );
 
     if (!hasPermission) {
-      console.log(`Required permission : ${requiredPermission}`);
+      console.log(
+        `Required permission : ${requiredPermissions.join(' | ')}`,
+      );
       throw new ForbiddenException(
         `Vous n'avez pas la permission requise pour accéder à cette ressource.`,
       );

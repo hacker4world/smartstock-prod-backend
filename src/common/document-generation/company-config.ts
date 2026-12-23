@@ -45,7 +45,7 @@ export const companyConfig: CompanyConfig = {
   name: process.env.COMPANY_NAME || defaultCompanyName,
   address: (
     process.env.COMPANY_ADDRESS ||
-    '36, Avenue de la république\n2050 Hammam Lif'
+    'N°25 Rue Algerie Bureau 7 étage N°3\n2050 Hammam Lif'
   ).split('\n'),
   tel: process.env.COMPANY_TEL || '58 568 800',
   email: process.env.COMPANY_EMAIL || 'contact@grg-bt.tn',

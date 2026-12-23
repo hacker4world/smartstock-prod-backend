@@ -49,6 +49,27 @@ async function bootstrap() {
   const manufacturerRepository = app.get<Repository<Manufacturer>>(
     getRepositoryToken(Manufacturer),
   );
+  // Split pending/confirmed request permissions that must always be granted to
+  // the Super admin role (kept explicit in addition to the full enum backfill).
+  const pendingConfirmedRequestPermissions: PermissionName[] = [
+    PermissionName.ACCESS_PENDING_REQUESTS_PAGE,
+    PermissionName.VIEW_PENDING_REQUEST,
+    PermissionName.CONFIRM_PENDING_REQUEST,
+    PermissionName.DELETE_PENDING_REQUEST,
+    PermissionName.ACCESS_CONFIRMED_REQUESTS_PAGE,
+    PermissionName.VIEW_CONFIRMED_REQUEST,
+    PermissionName.CONVERT_CONFIRMED_REQUEST,
+    PermissionName.EXPORT_CONFIRMED_REQUEST,
+    PermissionName.ACCESS_PENDING_PURCHASE_REQUESTS_PAGE,
+    PermissionName.VIEW_PENDING_PURCHASE_REQUEST,
+    PermissionName.CREATE_PENDING_PURCHASE_REQUEST,
+    PermissionName.CONFIRM_PENDING_PURCHASE_REQUEST,
+    PermissionName.DELETE_PENDING_PURCHASE_REQUEST,
+    PermissionName.ACCESS_CONFIRMED_PURCHASE_REQUESTS_PAGE,
+    PermissionName.VIEW_CONFIRMED_PURCHASE_REQUEST,
+    PermissionName.EXPORT_CONFIRMED_PURCHASE_REQUEST,
+  ];
+
   // ── Create "Super admin" role with all permissions ──
   let superAdminRole = await roleRepository.findOne({
     where: { name: 'Super admin' },
@@ -58,7 +79,12 @@ async function bootstrap() {
     superAdminRole = roleRepository.create({ name: 'Super admin' });
     superAdminRole = await roleRepository.save(superAdminRole);
 
-    const allPermissionNames = Object.values(PermissionName);
+    const allPermissionNames = Array.from(
+      new Set([
+        ...Object.values(PermissionName),
+        ...pendingConfirmedRequestPermissions,
+      ]),
+    );
     const permissionEntities = allPermissionNames.map((name) =>
       permissionRepository.create({ name, role: { id: superAdminRole!.id } }),
     );
@@ -69,7 +95,12 @@ async function bootstrap() {
     );
   } else {
     // ── Backfill any permissions missing from the existing Super admin role ──
-    const allPermissionNames = Object.values(PermissionName);
+    const allPermissionNames = Array.from(
+      new Set([
+        ...Object.values(PermissionName),
+        ...pendingConfirmedRequestPermissions,
+      ]),
+    );
     const existingPermissions = await permissionRepository.find({
       where: { role: { id: superAdminRole!.id } },
     });
