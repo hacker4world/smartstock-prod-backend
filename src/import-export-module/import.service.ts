@@ -277,6 +277,7 @@ export class ImportService {
     createImportDto: CreateImportDto,
     bonDeCommande?: string,
     bonDeLivraison?: string,
+    actorAccountId?: number | null,
   ): Promise<SuccessResponse<Import>> {
     if (createImportDto.importItems && createImportDto.importItems.length > 0) {
       await this.validateImportItems(createImportDto.importItems);
@@ -299,10 +300,13 @@ export class ImportService {
     const savedImport = await this.importRepository.save(importEntity);
 
     await this.notificationsService
-      .create({
-        message: `Nouvel import créé le ${new Date(savedImport.date).toLocaleDateString()}`,
-        type: NotificationType.NEW_IMPORT,
-      })
+      .create(
+        {
+          message: `Nouvel import créé le ${new Date(savedImport.date).toLocaleDateString()}`,
+          type: NotificationType.NEW_IMPORT,
+        },
+        actorAccountId,
+      )
       .catch(() => {}); // Fire-and-forget — don't fail the import if notification fails
 
     const importWithRelations = (await this.importRepository.findOne({

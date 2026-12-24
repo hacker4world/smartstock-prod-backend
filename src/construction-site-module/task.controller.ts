@@ -7,8 +7,10 @@ import {
   Body,
   Param,
   ParseIntPipe,
+  Req,
   UseGuards,
 } from '@nestjs/common';
+import type { Request } from 'express';
 import { TaskService } from './task.service';
 import { CreateTaskDto } from './dto/create-task.dto';
 import { UpdateTaskStatusDto } from './dto/update-task-status.dto';
@@ -19,6 +21,7 @@ import { PermissionsGuard } from 'src/common/guards/permissions.guard';
 import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
 import { RequirePermission } from 'src/common/decorators/require-permission.decorator';
 import { PermissionName } from 'src/roles-module/permission.enum';
+import { Account } from 'src/accounts-module/entities/account.entity';
 
 @Controller('tasks')
 export class TaskController {
@@ -73,8 +76,14 @@ export class TaskController {
   updateStatus(
     @Param('id', ParseIntPipe) id: number,
     @Body() updateTaskStatusDto: UpdateTaskStatusDto,
+    @Req() req: Request,
   ): Promise<SuccessResponse<Task>> {
-    return this.taskService.updateStatus(id, updateTaskStatusDto);
+    const actorAccountId = (req['user'] as Account | undefined)?.id;
+    return this.taskService.updateStatus(
+      id,
+      updateTaskStatusDto,
+      actorAccountId,
+    );
   }
 
   @Patch(':id')

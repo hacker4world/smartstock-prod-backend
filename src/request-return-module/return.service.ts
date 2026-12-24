@@ -148,7 +148,10 @@ export class ProductReturnService {
     });
   }
 
-  async create(createDto: CreateReturnDto): Promise<SuccessResponse<Return>> {
+  async create(
+    createDto: CreateReturnDto,
+    actorAccountId?: number | null,
+  ): Promise<SuccessResponse<Return>> {
     // Validate products exist
     if (!createDto.returnItems || createDto.returnItems.length === 0) {
       throw new BadRequestException(
@@ -210,10 +213,13 @@ export class ProductReturnService {
     const savedReturn = await this.returnRepository.save(returnEntity);
 
     this.notificationsService
-      .create({
-        message: `Nouveau retour créé le ${new Date(savedReturn.date).toLocaleDateString()}`,
-        type: NotificationType.NEW_RETURN,
-      })
+      .create(
+        {
+          message: `Nouveau retour créé le ${new Date(savedReturn.date).toLocaleDateString()}`,
+          type: NotificationType.NEW_RETURN,
+        },
+        actorAccountId,
+      )
       .catch(() => {});
 
     const returnWithRelations = await this.returnRepository.findOne({
@@ -240,13 +246,16 @@ export class ProductReturnService {
     accountId: number,
     createDto: CreateMobileReturnDto,
   ): Promise<SuccessResponse<Return>> {
-    return this.create({
-      date: createDto.date ?? new Date().toISOString().split('T')[0],
-      observation: createDto.observation,
-      constructionSiteId: createDto.constructionSiteId,
+    return this.create(
+      {
+        date: createDto.date ?? new Date().toISOString().split('T')[0],
+        observation: createDto.observation,
+        constructionSiteId: createDto.constructionSiteId,
+        accountId,
+        returnItems: createDto.returnItems,
+      },
       accountId,
-      returnItems: createDto.returnItems,
-    });
+    );
   }
 
   /**

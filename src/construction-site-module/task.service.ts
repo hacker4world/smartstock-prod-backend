@@ -108,6 +108,7 @@ export class TaskService {
   async updateStatus(
     id: number,
     updateTaskStatusDto: UpdateTaskStatusDto,
+    actorAccountId?: number | null,
   ): Promise<SuccessResponse<Task>> {
     const task = await this.taskRepository.findOne({
       where: { id },
@@ -126,10 +127,13 @@ export class TaskService {
         ? ` sur le chantier "${task.constructionSite.name}"`
         : '';
       await this.notificationsService
-        .create({
-          message: `La tâche "${updatedTask.name}"${siteSuffix} a été marquée comme terminée`,
-          type: NotificationType.TASK_COMPLETED,
-        })
+        .create(
+          {
+            message: `La tâche "${updatedTask.name}"${siteSuffix} a été marquée comme terminée`,
+            type: NotificationType.TASK_COMPLETED,
+          },
+          actorAccountId,
+        )
         .catch(() => {}); // Fire-and-forget — don't fail the status update if notification fails
     }
 

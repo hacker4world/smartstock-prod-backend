@@ -38,8 +38,10 @@ export class ProductRequestController {
   @RequirePermission(PermissionName.ACCESS_PENDING_REQUESTS_PAGE)
   async create(
     @Body() createDto: CreateProductRequestDto,
+    @Req() req: Request,
   ): Promise<SuccessResponse<ProductRequest>> {
-    return this.productRequestService.create(createDto);
+    const actorAccountId = (req['user'] as Account | undefined)?.id;
+    return this.productRequestService.create(createDto, actorAccountId);
   }
 
   /**
@@ -175,8 +177,14 @@ export class ProductRequestController {
   async turnIntoExport(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: TurnProductRequestIntoExportDto,
+    @Req() req: Request,
   ): Promise<SuccessResponse<Export>> {
-    return this.productRequestService.turnIntoExport(id, dto);
+    const actorAccountId = (req['user'] as Account | undefined)?.id;
+    return this.productRequestService.turnIntoExport(
+      id,
+      dto,
+      actorAccountId,
+    );
   }
 
   @Delete(':id')

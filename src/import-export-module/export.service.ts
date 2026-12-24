@@ -502,6 +502,7 @@ export class ExportService {
 
   async create(
     createExportDto: CreateExportDto,
+    actorAccountId?: number | null,
   ): Promise<SuccessResponse<Export>> {
     // Validate products, stock availability and warehouse associations.
     // For to-warehouse exports both source and destination depots must be
@@ -615,10 +616,13 @@ export class ExportService {
     const savedExport = await this.exportRepository.save(exportEntity);
 
     this.notificationsService
-      .create({
-        message: `Nouvelle exportation créée le ${new Date(savedExport.date).toLocaleDateString()}`,
-        type: NotificationType.NEW_EXPORT,
-      })
+      .create(
+        {
+          message: `Nouvelle exportation créée le ${new Date(savedExport.date).toLocaleDateString()}`,
+          type: NotificationType.NEW_EXPORT,
+        },
+        actorAccountId,
+      )
       .catch(() => {});
 
     const exportWithRelations = (await this.exportRepository.findOne({
@@ -908,7 +912,10 @@ export class ExportService {
     );
   }
 
-  async confirm(id: number): Promise<SuccessResponse<Export>> {
+  async confirm(
+    id: number,
+    actorAccountId?: number | null,
+  ): Promise<SuccessResponse<Export>> {
     const result = await this.findOne(id);
     const exportEntity = result.data;
 
@@ -988,12 +995,15 @@ export class ExportService {
         // or below its minimum threshold.
         if (newStock <= 0 || newStock < minimumStock) {
           this.notificationsService
-            .createStockAlert({
-              productId: product.id,
-              productName: product.name,
-              stock: newStock,
-              minimumStock,
-            })
+            .createStockAlert(
+              {
+                productId: product.id,
+                productName: product.name,
+                stock: newStock,
+                minimumStock,
+              },
+              actorAccountId,
+            )
             .catch(() => {});
         }
       }

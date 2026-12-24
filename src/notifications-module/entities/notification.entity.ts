@@ -7,6 +7,7 @@ import {
 } from 'typeorm';
 import { NotificationType } from '../enums/notification-type.enum';
 import { NotificationSeen } from './notification-seen.entity';
+import { UserNotification } from './user-notification.entity';
 
 @Entity('notifications')
 export class Notification {
@@ -22,7 +23,22 @@ export class Notification {
   @Column({ type: 'enum', enum: NotificationType })
   type: NotificationType;
 
-  /** Every account that has already seen this notification. */
+  /**
+   * Account whose action triggered this notification. It is excluded from
+   * distribution so the actor never receives their own action's notification.
+   * Null for system notifications (e.g. scheduled event reminders).
+   */
+  @Column({ type: 'int', nullable: true })
+  actorAccountId: number | null;
+
+  /** Every account that has already seen this notification (legacy). */
   @OneToMany(() => NotificationSeen, (seen) => seen.notification)
   seenBy: NotificationSeen[];
+
+  /** Per-account inbox entries created for users with RECEIVE_NOTIFICATIONS. */
+  @OneToMany(
+    () => UserNotification,
+    (userNotification) => userNotification.notification,
+  )
+  userNotifications: UserNotification[];
 }

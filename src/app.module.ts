@@ -19,6 +19,7 @@ import { EventsModule } from './events-module/events.module';
 import { RolesModule } from './roles-module/roles.module';
 import { TvaModule } from './tva-module/tva.module';
 import { PurchaseRequestModule } from './purchase-request-module/purchase-request.module';
+import { AiAgentModule } from './ai-agent-module/ai-agent.module';
 import { PermissionsModule } from './common/permissions/permissions.module';
 import { AiModule } from './common/ai/ai.module';
 import { ScheduleModule } from '@nestjs/schedule';
@@ -71,6 +72,7 @@ import { ScheduleModule } from '@nestjs/schedule';
     RolesModule,
     TvaModule,
     PurchaseRequestModule,
+    AiAgentModule,
   ],
   controllers: [AppController],
   providers: [AppService],

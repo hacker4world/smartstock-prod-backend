@@ -69,6 +69,10 @@ async function bootstrap() {
     PermissionName.VIEW_CONFIRMED_PURCHASE_REQUEST,
     PermissionName.EXPORT_CONFIRMED_PURCHASE_REQUEST,
   ];
+  // Explicitly ensure the Super admin receives event notifications.
+  const notificationPermissions: PermissionName[] = [
+    PermissionName.RECEIVE_NOTIFICATIONS,
+  ];
 
   // ── Create "Super admin" role with all permissions ──
   let superAdminRole = await roleRepository.findOne({
@@ -83,6 +87,7 @@ async function bootstrap() {
       new Set([
         ...Object.values(PermissionName),
         ...pendingConfirmedRequestPermissions,
+        ...notificationPermissions,
       ]),
     );
     const permissionEntities = allPermissionNames.map((name) =>
@@ -99,6 +104,7 @@ async function bootstrap() {
       new Set([
         ...Object.values(PermissionName),
         ...pendingConfirmedRequestPermissions,
+        ...notificationPermissions,
       ]),
     );
     const existingPermissions = await permissionRepository.find({

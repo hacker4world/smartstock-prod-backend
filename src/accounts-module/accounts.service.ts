@@ -193,6 +193,7 @@ export class AccountsService {
 
   async create(
     createAccountDto: CreateAccountDto,
+    actorAccountId?: number | null,
   ): Promise<SuccessResponse<Account>> {
     const existing = await this.accountRepository.findOne({
       where: { username: createAccountDto.username },
@@ -219,10 +220,13 @@ export class AccountsService {
     });
 
     this.notificationsService
-      .create({
-        message: `Nouveau compte créé : ${savedAccount.firstname} ${savedAccount.lastname} (${savedAccount.username})`,
-        type: NotificationType.NEW_ACCOUNT,
-      })
+      .create(
+        {
+          message: `Nouveau compte créé : ${savedAccount.firstname} ${savedAccount.lastname} (${savedAccount.username})`,
+          type: NotificationType.NEW_ACCOUNT,
+        },
+        actorAccountId ?? savedAccount.id,
+      )
       .catch(() => {});
 
     return successResponse(fullAccount!, 'Compte créé avec succès');

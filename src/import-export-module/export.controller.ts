@@ -7,9 +7,11 @@ import {
   Body,
   Param,
   ParseIntPipe,
+  Req,
   StreamableFile,
   UseGuards,
 } from '@nestjs/common';
+import type { Request } from 'express';
 import { ExportService } from './export.service';
 import { CreateExportDto } from './dto/create-export.dto';
 import { UpdateExportDto } from './dto/update-export.dto';
@@ -20,6 +22,7 @@ import { PermissionsGuard } from 'src/common/guards/permissions.guard';
 import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
 import { RequirePermission } from 'src/common/decorators/require-permission.decorator';
 import { PermissionName } from 'src/roles-module/permission.enum';
+import { Account } from 'src/accounts-module/entities/account.entity';
 
 @Controller('exports')
 export class ExportController {
@@ -30,8 +33,10 @@ export class ExportController {
   @RequirePermission(PermissionName.CREATE_EXPORT)
   create(
     @Body() createExportDto: CreateExportDto,
+    @Req() req: Request,
   ): Promise<SuccessResponse<Export>> {
-    return this.exportService.create(createExportDto);
+    const actorAccountId = (req['user'] as Account | undefined)?.id;
+    return this.exportService.create(createExportDto, actorAccountId);
   }
 
   @Get()
@@ -87,8 +92,10 @@ export class ExportController {
   @RequirePermission(PermissionName.CONFIRM_EXPORT)
   confirm(
     @Param('id', ParseIntPipe) id: number,
+    @Req() req: Request,
   ): Promise<SuccessResponse<Export>> {
-    return this.exportService.confirm(id);
+    const actorAccountId = (req['user'] as Account | undefined)?.id;
+    return this.exportService.confirm(id, actorAccountId);
   }
 
   @Delete(':id')

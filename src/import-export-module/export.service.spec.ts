@@ -11,6 +11,7 @@ import { Warehouse } from '../configuration-module/entities/warehouse.entity';
 import { ConstructionSite } from '../construction-site-module/entities/construction-site.entity';
 import { Account } from '../accounts-module/entities/account.entity';
 import { NotificationsService } from '../notifications-module/notifications.service';
+import { NotificationType } from '../notifications-module/enums/notification-type.enum';
 import { PdfGenerationService } from '../common/document-generation/document-generation.service';
 
 describe('ExportService per-warehouse stock', () => {
@@ -164,7 +165,7 @@ describe('ExportService per-warehouse stock', () => {
 
   it('deducts each warehouse according to the specified allocation on confirm', async () => {
     const exportEntity = makePendingSiteExport();
-    const product = makeProduct();
+    const product = makeProduct({ minimumStock: 10 });
     exportRepository.findOne.mockResolvedValue(exportEntity);
     productRepository.findOne.mockResolvedValue(product);
     warehouseRepository.findOne.mockImplementation(async ({ where }: any) => ({
@@ -172,13 +173,22 @@ describe('ExportService per-warehouse stock', () => {
       name: where.id === 1 ? 'Dépôt A' : 'Dépôt B',
     }));
 
-    const response = await service.confirm(12);
+    const response = await service.confirm(12, 42);
 
     expect(product.warehouseStocks[0].stock).toBe(7);
     expect(product.warehouseStocks[1].stock).toBe(2);
     expect(product.stock).toBe(9);
     expect(productRepository.save).toHaveBeenCalledWith(product);
     expect(documentService.generateFicheExpeditionForSortie).toHaveBeenCalled();
+    expect(notificationsService.createStockAlert).toHaveBeenCalledWith(
+      {
+        productId: 5,
+        productName: 'Sable',
+        stock: 9,
+        minimumStock: 10,
+      },
+      42,
+    );
     expect(response.data.confirmed).toBe(true);
   });
 
@@ -246,27 +256,34 @@ describe('ExportService per-warehouse stock', () => {
     exportRepository.save.mockResolvedValue(saved);
     exportRepository.findOne.mockResolvedValue(saved);
 
-    await service.create({
-      date: '2026-12-20',
-      exportType: ExportType.TO_CONSTRUCTION_SITE,
-      shippingMethod: 'Transporteur externe',
-      constructionSiteId: 3,
-      transporterName: 'Ali',
-      transporterMatricule: '1234',
-      accountId: 7,
-      exportItems: [
-        {
-          productId: 5,
-          exitedStock: 8,
-          unitPrice: 3,
-          warehouseStocks: [
-            { warehouseId: 1, exitedStock: 3 },
-            { warehouseId: 2, exitedStock: 5 },
-          ],
-        },
-      ],
-    });
+    await service.create(
+      {
+        date: '2026-12-20',
+        exportType: ExportType.TO_CONSTRUCTION_SITE,
+        shippingMethod: 'Transporteur externe',
+        constructionSiteId: 3,
+        transporterName: 'Ali',
+        transporterMatricule: '1234',
+        accountId: 7,
+        exportItems: [
+          {
+            productId: 5,
+            exitedStock: 8,
+            unitPrice: 3,
+            warehouseStocks: [
+              { warehouseId: 1, exitedStock: 3 },
+              { warehouseId: 2, exitedStock: 5 },
+            ],
+          },
+        ],
+      },
+      77,
+    );
 
+    expect(notificationsService.create).toHaveBeenCalledWith(
+      expect.objectContaining({ type: NotificationType.NEW_EXPORT }),
+      77,
+    );
     expect(exportRepository.create).toHaveBeenCalledWith(
       expect.objectContaining({
         shippingMethod: 'Transporteur externe',

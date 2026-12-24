@@ -117,9 +117,9 @@ export enum PermissionName {
   UPDATE_UNIT = 'UPDATE_UNIT',
   DELETE_UNIT = 'DELETE_UNIT',
 
-  // ── NEW: Notifications (view only) ──
-  ACCESS_NOTIFICATIONS_PAGE = 'ACCESS_NOTIFICATIONS_PAGE',
-  VIEW_NOTIFICATION = 'VIEW_NOTIFICATION',
+  // ── Notifications ──
+  /** Single notification permission: receive inbox rows, view the bell/dropdown. */
+  RECEIVE_NOTIFICATIONS = 'RECEIVE_NOTIFICATIONS',
   UPDATE_CALENDAR_EVENT = 'UPDATE_CALENDAR_EVENT',
   DELETE_CALENDAR_EVENT = 'DELETE_CALENDAR_EVENT',
 

@@ -146,6 +146,7 @@ export class RequestService {
 
   async create(
     createDto: CreateProductRequestDto,
+    actorAccountId?: number | null,
   ): Promise<SuccessResponse<ProductRequest>> {
     // Validate products exist
     if (!createDto.requestItems || createDto.requestItems.length === 0) {
@@ -208,10 +209,13 @@ export class RequestService {
     const savedRequest = await this.requestRepository.save(requestEntity);
 
     this.notificationsService
-      .create({
-        message: `Nouvelle demande créée le ${new Date(savedRequest.date).toLocaleDateString()}`,
-        type: NotificationType.NEW_REQUEST,
-      })
+      .create(
+        {
+          message: `Nouvelle demande créée le ${new Date(savedRequest.date).toLocaleDateString()}`,
+          type: NotificationType.NEW_REQUEST,
+        },
+        actorAccountId,
+      )
       .catch(() => {});
 
     const requestWithRelations = await this.requestRepository.findOne({
@@ -238,13 +242,16 @@ export class RequestService {
     accountId: number,
     createDto: CreateMobileProductRequestDto,
   ): Promise<SuccessResponse<ProductRequest>> {
-    return this.create({
-      date: createDto.date ?? new Date().toISOString().split('T')[0],
-      observation: createDto.observation,
-      constructionSiteId: createDto.constructionSiteId,
+    return this.create(
+      {
+        date: createDto.date ?? new Date().toISOString().split('T')[0],
+        observation: createDto.observation,
+        constructionSiteId: createDto.constructionSiteId,
+        accountId,
+        requestItems: createDto.requestItems,
+      },
       accountId,
-      requestItems: createDto.requestItems,
-    });
+    );
   }
 
   /**
@@ -449,6 +456,7 @@ export class RequestService {
   async turnIntoExport(
     requestId: number,
     dto: TurnProductRequestIntoExportDto,
+    actorAccountId?: number | null,
   ): Promise<SuccessResponse<Export>> {
     // Fetch the request with its items, products (with linked warehouses),
     // and construction site
@@ -568,10 +576,13 @@ export class RequestService {
 
     // Optional notification
     this.notificationsService
-      .create({
-        message: `Exportation générée depuis la demande #${requestId}`,
-        type: NotificationType.NEW_EXPORT,
-      })
+      .create(
+        {
+          message: `Exportation générée depuis la demande #${requestId}`,
+          type: NotificationType.NEW_EXPORT,
+        },
+        actorAccountId,
+      )
       .catch(() => {});
 
     const fullExport = await this.exportRepository.findOne({

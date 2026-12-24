@@ -31,10 +31,13 @@ export class ReturnController {
   constructor(private readonly productReturnService: ProductReturnService) {}
 
   @Post()
+  @UseGuards(JwtAuthGuard)
   async create(
     @Body() createDto: CreateReturnDto,
+    @Req() req: Request,
   ): Promise<SuccessResponse<Return>> {
-    return this.productReturnService.create(createDto);
+    const actorAccountId = (req['user'] as Account | undefined)?.id;
+    return this.productReturnService.create(createDto, actorAccountId);
   }
 
   /**

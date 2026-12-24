@@ -9,6 +9,7 @@ import { Product } from '../product-module/entities/product.entity';
 import { ConstructionSite } from '../construction-site-module/entities/construction-site.entity';
 import { Account } from '../accounts-module/entities/account.entity';
 import { NotificationsService } from '../notifications-module/notifications.service';
+import { NotificationType } from '../notifications-module/enums/notification-type.enum';
 import { PdfGenerationService } from '../common/document-generation/document-generation.service';
 import { BadRequestException } from '@nestjs/common';
 import { CreateMobileReturnDto } from './dto/create-mobile-return.dto';
@@ -19,8 +20,11 @@ describe('ProductReturnService', () => {
   let constructionSiteRepository: jest.Mocked<Repository<ConstructionSite>>;
   let accountRepository: jest.Mocked<Repository<Account>>;
   let returnRepository: jest.Mocked<Repository<Return>>;
+  let notificationsService: { create: jest.Mock };
 
   beforeEach(async () => {
+    notificationsService = { create: jest.fn().mockResolvedValue({}) };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ProductReturnService,
@@ -48,7 +52,7 @@ describe('ProductReturnService', () => {
           useValue: { findOne: jest.fn() },
         },
         { provide: ConfigService, useValue: { get: jest.fn().mockReturnValue(10) } },
-        { provide: NotificationsService, useValue: { create: jest.fn().mockResolvedValue({}) } },
+        { provide: NotificationsService, useValue: notificationsService },
         { provide: PdfGenerationService, useValue: {} },
       ],
     }).compile();
@@ -99,6 +103,10 @@ describe('ProductReturnService', () => {
         }),
       );
       expect(result.data).toBeDefined();
+      expect(notificationsService.create).toHaveBeenCalledWith(
+        expect.objectContaining({ type: NotificationType.NEW_RETURN }),
+        9,
+      );
     });
 
     it('defaults the date to today when not provided', async () => {

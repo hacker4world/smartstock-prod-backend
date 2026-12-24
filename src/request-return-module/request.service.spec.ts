@@ -11,6 +11,7 @@ import { Account } from '../accounts-module/entities/account.entity';
 import { Export } from '../import-export-module/entities/export.entity';
 import { ExportItem } from '../import-export-module/entities/export-item.entity';
 import { NotificationsService } from '../notifications-module/notifications.service';
+import { NotificationType } from '../notifications-module/enums/notification-type.enum';
 import { PdfGenerationService } from '../common/document-generation/document-generation.service';
 import { BadRequestException } from '@nestjs/common';
 import { CreateMobileProductRequestDto } from './dto/create-mobile-product-request.dto';
@@ -21,8 +22,11 @@ describe('RequestService', () => {
   let constructionSiteRepository: jest.Mocked<Repository<ConstructionSite>>;
   let accountRepository: jest.Mocked<Repository<Account>>;
   let requestRepository: jest.Mocked<Repository<ProductRequest>>;
+  let notificationsService: { create: jest.Mock };
 
   beforeEach(async () => {
+    notificationsService = { create: jest.fn().mockResolvedValue({}) };
+
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         RequestService,
@@ -52,7 +56,7 @@ describe('RequestService', () => {
         { provide: getRepositoryToken(Export), useValue: {} },
         { provide: getRepositoryToken(ExportItem), useValue: {} },
         { provide: ConfigService, useValue: { get: jest.fn().mockReturnValue(10) } },
-        { provide: NotificationsService, useValue: { create: jest.fn().mockResolvedValue({}) } },
+        { provide: NotificationsService, useValue: notificationsService },
         { provide: PdfGenerationService, useValue: {} },
       ],
     }).compile();
@@ -102,6 +106,10 @@ describe('RequestService', () => {
         }),
       );
       expect(result.data).toBeDefined();
+      expect(notificationsService.create).toHaveBeenCalledWith(
+        expect.objectContaining({ type: NotificationType.NEW_REQUEST }),
+        7,
+      );
     });
 
     it('defaults the date to today when not provided', async () => {

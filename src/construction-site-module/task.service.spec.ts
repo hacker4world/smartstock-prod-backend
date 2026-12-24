@@ -143,15 +143,23 @@ describe('TaskService', () => {
         status: TaskStatus.COMPLETED,
       } as Task);
 
-      const result = await service.updateStatus(1, {
-        status: TaskStatus.COMPLETED,
-      });
+      const result = await service.updateStatus(
+        1,
+        {
+          status: TaskStatus.COMPLETED,
+        },
+        42,
+      );
 
       expect(result.data.status).toBe(TaskStatus.COMPLETED);
-      expect(notificationsService.create).toHaveBeenCalledWith({
-        message: 'La tâche "Gros œuvre" sur le chantier "Chantier Nord" a été marquée comme terminée',
-        type: NotificationType.TASK_COMPLETED,
-      });
+      expect(notificationsService.create).toHaveBeenCalledWith(
+        {
+          message:
+            'La tâche "Gros œuvre" sur le chantier "Chantier Nord" a été marquée comme terminée',
+          type: NotificationType.TASK_COMPLETED,
+        },
+        42,
+      );
     });
 
     it('does not send a duplicate notification if the task was already completed', async () => {

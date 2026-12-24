@@ -1,9 +1,15 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ConfigService } from '@nestjs/config';
-import { Repository, In } from 'typeorm';
+import { Repository, In, IsNull, Not } from 'typeorm';
 import { Notification } from './entities/notification.entity';
 import { NotificationSeen } from './entities/notification-seen.entity';
+import { UserNotification } from './entities/user-notification.entity';
 import { CreateNotificationDto } from './dto/create-notification.dto';
 import { MarkSeenDto } from './dto/mark-seen.dto';
 import { ListNotificationDto } from './dto/list-notification.dto';
@@ -13,6 +19,8 @@ import {
 } from '../common/utils/success-response';
 import { WebsocketService } from 'src/common/websocket/websocket.service';
 import { NotificationType } from './enums/notification-type.enum';
+import { NotificationQueueService, describeRedisError } from './notification-queue.service';
+import { NotificationDistributionService } from './notification-distribution.service';
 
 export interface StockAlertPayload {
   productId: number;
@@ -38,8 +46,25 @@ export interface NotificationWithSeen {
   isSeen: boolean;
 }
 
+/** One unseen inbox entry for an account (UserNotification + Notification). */
+export interface UserNotificationItem {
+  id: number;
+  notificationId: number;
+  date: Date;
+  message: string;
+  type: NotificationType;
+  isSeen: boolean;
+}
+
+export interface UserNotificationListResult {
+  items: UserNotificationItem[];
+  unseenCount: number;
+}
+
 @Injectable()
 export class NotificationsService {
+  private readonly logger = new Logger(NotificationsService.name);
+
   constructor(
     @InjectRepository(Notification)
     private readonly notificationRepository: Repository<Notification>,
@@ -47,19 +72,67 @@ export class NotificationsService {
     private readonly notificationSeenRepository: Repository<NotificationSeen>,
     private readonly configService: ConfigService,
     private readonly websocketService: WebsocketService,
+    @Optional()
+    @InjectRepository(UserNotification)
+    private readonly userNotificationRepository?: Repository<UserNotification>,
+    @Optional()
+    private readonly notificationQueueService?: NotificationQueueService,
+    @Optional()
+    private readonly notificationDistributionService?: NotificationDistributionService,
   ) {}
 
   async create(
     createNotificationDto: CreateNotificationDto,
+    actorAccountId?: number | null,
   ): Promise<SuccessResponse<Notification>> {
-    const notification = this.notificationRepository.create(
-      createNotificationDto,
-    );
+    const notification = this.notificationRepository.create({
+      ...createNotificationDto,
+      actorAccountId: actorAccountId ?? null,
+    });
     const savedNotification =
       await this.notificationRepository.save(notification);
 
     this.websocketService.broadcast('notification', savedNotification);
+
+    await this.scheduleDistribution(savedNotification.id);
+
     return successResponse(savedNotification, 'Notification créée avec succès');
+  }
+
+  /**
+   * Enqueues the BullMQ fan-out job for a persisted notification. If Redis /
+   * BullMQ is unavailable, distributes synchronously so the inbox is still
+   * populated, and also resolves recipients again when the job runs.
+   */
+  private async scheduleDistribution(notificationId: number): Promise<void> {
+    try {
+      if (this.notificationQueueService) {
+        await this.notificationQueueService.enqueueNotificationCreated(
+          notificationId,
+        );
+        return;
+      }
+    } catch (error) {
+      this.logger.warn(
+        `Impossible d'ajouter la notification #${notificationId} à la file BullMQ (${describeRedisError(
+          error,
+        )}), distribution directe.`,
+      );
+    }
+
+    if (!this.notificationDistributionService) return;
+
+    try {
+      await this.notificationDistributionService.distributeNotification(
+        notificationId,
+      );
+    } catch (error) {
+      this.logger.error(
+        `Impossible de distribuer la notification #${notificationId} : ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    }
   }
 
   /**
@@ -68,7 +141,10 @@ export class NotificationsService {
    * the product details. The realtime alert is sent even if persisting the
    * notification fails.
    */
-  async createStockAlert(payload: StockAlertPayload): Promise<void> {
+  async createStockAlert(
+    payload: StockAlertPayload,
+    actorAccountId?: number | null,
+  ): Promise<void> {
     const outOfStock = Number(payload.stock) <= 0;
     const message = outOfStock
       ? `Alerte stock épuisé : "${payload.productName}" est en rupture de stock (0 unité restante)`
@@ -77,10 +153,13 @@ export class NotificationsService {
     let notificationId: number | undefined;
 
     try {
-      const notification = await this.create({
-        message,
-        type: NotificationType.STOCK_ALERT,
-      });
+      const notification = await this.create(
+        {
+          message,
+          type: NotificationType.STOCK_ALERT,
+        },
+        actorAccountId,
+      );
       notificationId = notification.data.id;
     } catch {
       // Persisting the notification must not prevent the realtime alert.
@@ -99,11 +178,112 @@ export class NotificationsService {
    * `notification` channel so every user sees it in the bell/feed and as a
    * toast. Reminders are global (shared inbox) on purpose.
    */
-  async createEventReminder(payload: EventReminderPayload): Promise<void> {
-    await this.create({
-      message: payload.message,
-      type: NotificationType.EVENT_REMINDER,
+  async createEventReminder(
+    payload: EventReminderPayload,
+    actorAccountId?: number | null,
+  ): Promise<void> {
+    await this.create(
+      {
+        message: payload.message,
+        type: NotificationType.EVENT_REMINDER,
+      },
+      actorAccountId,
+    );
+  }
+
+  /**
+   * Unseen notifications from the account's personal inbox (UserNotification
+   * rows). Rows are created by the BullMQ worker for accounts whose role has
+   * RECEIVE_NOTIFICATIONS at the time the event notification is processed.
+   */
+  async findUnseenForInbox(
+    accountId: number,
+  ): Promise<SuccessResponse<UserNotificationListResult>> {
+    if (!this.userNotificationRepository) {
+      return successResponse(
+        { items: [], unseenCount: 0 },
+        'Notifications non lues récupérées avec succès',
+      );
+    }
+
+    const rows = await this.userNotificationRepository
+      .createQueryBuilder('userNotification')
+      .innerJoinAndSelect('userNotification.notification', 'notification')
+      .where('userNotification.accountId = :accountId', { accountId })
+      .andWhere('userNotification.isSeen = :isSeen', { isSeen: false })
+      .andWhere(
+        '(notification.actorAccountId IS NULL OR notification.actorAccountId != :accountId)',
+        { accountId },
+      )
+      .orderBy('notification.date', 'DESC')
+      .addOrderBy('userNotification.id', 'DESC')
+      .getMany();
+
+    const items = rows
+      .filter((row) => row.notification != null)
+      .map((row) => this.toInboxItem(row));
+
+    return successResponse(
+      { items, unseenCount: items.length },
+      'Notifications non lues récupérées avec succès',
+    );
+  }
+
+  async markInboxOneAsSeen(
+    id: number,
+    accountId: number,
+  ): Promise<SuccessResponse<UserNotificationItem>> {
+    if (!this.userNotificationRepository) {
+      throw new NotFoundException(`Notification avec l'ID ${id} introuvable`);
+    }
+
+    const userNotification = await this.userNotificationRepository.findOne({
+      where: { id, accountId },
+      relations: ['notification'],
     });
+
+    if (
+      !userNotification ||
+      userNotification.notification?.actorAccountId === accountId
+    ) {
+      throw new NotFoundException(`Notification avec l'ID ${id} introuvable`);
+    }
+
+    if (!userNotification.isSeen) {
+      userNotification.isSeen = true;
+      userNotification.seenAt = new Date();
+      await this.userNotificationRepository.save(userNotification);
+    }
+
+    return successResponse(
+      this.toInboxItem(userNotification),
+      'Notification marquée comme lue',
+    );
+  }
+
+  async markAllInboxAsSeen(accountId: number): Promise<SuccessResponse<null>> {
+    if (this.userNotificationRepository) {
+      await this.userNotificationRepository.update(
+        { accountId, isSeen: false },
+        { isSeen: true, seenAt: new Date() },
+      );
+    }
+
+    return successResponse(
+      null,
+      'Toutes les notifications ont été marquées comme lues',
+    );
+  }
+
+  private toInboxItem(row: UserNotification): UserNotificationItem {
+    return {
+      id: row.id,
+      notificationId: row.notificationId,
+      date: row.notification.date,
+      message: row.notification.message,
+      type: row.notification.type,
+      isSeen: row.isSeen,
+    };
   }
 
   /**
@@ -124,7 +304,11 @@ export class NotificationsService {
         'seen.notificationId = notification.id AND seen.accountId = :accountId',
         { accountId },
       )
-      .where('seen.notificationId IS NULL');
+      .where('seen.notificationId IS NULL')
+      .andWhere(
+        '(notification.actorAccountId IS NULL OR notification.actorAccountId != :accountId)',
+        { accountId },
+      );
 
     const since = accountCreatedAt ? new Date(accountCreatedAt) : null;
     if (since && !Number.isNaN(since.getTime())) {
@@ -194,7 +378,7 @@ export class NotificationsService {
     const notification = await this.notificationRepository.findOne({
       where: { id },
     });
-    if (!notification) {
+    if (!notification || notification.actorAccountId === accountId) {
       throw new NotFoundException(`Notification avec l'ID ${id} introuvable`);
     }
 
@@ -224,7 +408,10 @@ export class NotificationsService {
     }
 
     const notifications = await this.notificationRepository.find({
-      where,
+      where: [
+        { ...where, actorAccountId: IsNull() },
+        { ...where, actorAccountId: Not(accountId) },
+      ],
       order: { date: 'DESC' },
     });
 

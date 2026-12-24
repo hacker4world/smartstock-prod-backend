@@ -10,11 +10,13 @@ import {
   Param,
   ParseIntPipe,
   Query,
+  Req,
   StreamableFile,
   UseInterceptors,
   UploadedFiles,
   UseGuards,
 } from '@nestjs/common';
+import type { Request } from 'express';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { ImportService } from './import.service';
 import { CreateImportDto } from './dto/create-import.dto';
@@ -27,6 +29,7 @@ import { PermissionsGuard } from 'src/common/guards/permissions.guard';
 import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
 import { RequirePermission } from 'src/common/decorators/require-permission.decorator';
 import { PermissionName } from 'src/roles-module/permission.enum';
+import { Account } from 'src/accounts-module/entities/account.entity';
 
 @Controller('imports')
 export class ImportController {
@@ -39,6 +42,7 @@ export class ImportController {
   create(
     @Body() createImportDto: CreateImportDto,
     @UploadedFiles() files: Express.Multer.File[],
+    @Req() req: Request,
   ): Promise<SuccessResponse<Import>> {
     const bonDeCommande = files?.[0]?.filename;
     const bonDeLivraison = files?.[1]?.filename;
@@ -49,10 +53,13 @@ export class ImportController {
       );
     }
 
+    const actorAccountId = (req['user'] as Account | undefined)?.id;
+
     return this.importService.create(
       createImportDto,
       bonDeCommande,
       bonDeLivraison,
+      actorAccountId,
     );
   }
 
