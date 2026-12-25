@@ -118,8 +118,10 @@ export class ReturnController {
   async confirm(
     @Param('id', ParseIntPipe) id: number,
     @Body() confirmDto: ConfirmReturnDto,
+    @Req() req: Request,
   ): Promise<SuccessResponse<Return>> {
-    return this.productReturnService.confirm(id, confirmDto);
+    const actorAccountId = (req['user'] as Account | undefined)?.id;
+    return this.productReturnService.confirm(id, confirmDto, actorAccountId);
   }
 
   @Get(':id')

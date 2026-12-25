@@ -379,7 +379,10 @@ export class RequestService {
     );
   }
 
-  async confirm(id: number): Promise<SuccessResponse<ProductRequest>> {
+  async confirm(
+    id: number,
+    actorAccountId?: number | null,
+  ): Promise<SuccessResponse<ProductRequest>> {
     const requestEntity = await this.requestRepository.findOne({
       where: { id } as FindOptionsWhere<ProductRequest>,
       relations: ['requestItems', 'requestItems.product'],
@@ -431,6 +434,16 @@ export class RequestService {
 
     requestEntity.confirmed = true;
     const confirmedRequest = await this.requestRepository.save(requestEntity);
+
+    this.notificationsService
+      .create(
+        {
+          message: `Demande d'articles confirmée le ${new Date(confirmedRequest.date).toLocaleDateString()}`,
+          type: NotificationType.REQUEST_CONFIRMED,
+        },
+        actorAccountId,
+      )
+      .catch(() => {});
 
     return successResponse(confirmedRequest, 'Demande confirmée avec succès');
   }

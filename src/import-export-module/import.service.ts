@@ -569,7 +569,10 @@ export class ImportService {
     return successResponse(updatedImport.data, 'Import mis à jour avec succès');
   }
 
-  async confirm(id: number): Promise<SuccessResponse<Import>> {
+  async confirm(
+    id: number,
+    actorAccountId?: number | null,
+  ): Promise<SuccessResponse<Import>> {
     const importEntity = await this.findOne(id);
 
     if (importEntity.data.confirmed) {
@@ -679,6 +682,16 @@ export class ImportService {
     // Mark import as confirmed
     importEntity.data.confirmed = true;
     await this.importRepository.save(importEntity.data);
+
+    this.notificationsService
+      .create(
+        {
+          message: `Import confirmé le ${new Date(importEntity.data.date).toLocaleDateString()}`,
+          type: NotificationType.IMPORT_CONFIRMED,
+        },
+        actorAccountId,
+      )
+      .catch(() => {}); // Fire-and-forget — don't fail the confirmation if notification fails
 
     // Reload so the response exposes the updated product stock/average price
     // and per-warehouse stock associations to the frontend.

@@ -1,5 +1,6 @@
 import {
   Controller,
+  Delete,
   Get,
   Post,
   Patch,
@@ -59,6 +60,22 @@ export class NotificationsController {
   ): Promise<SuccessResponse<UserNotificationListResult>> {
     const account = req['user'] as Account;
     return this.notificationsService.findUnseenForInbox(account.id);
+  }
+
+  /** Every inbox entry for the current account, including already seen ones. */
+  @Get('inbox')
+  findAllInbox(
+    @Req() req: Request,
+  ): Promise<SuccessResponse<UserNotificationListResult>> {
+    const account = req['user'] as Account;
+    return this.notificationsService.findAllForInbox(account.id);
+  }
+
+  /** Clears all inbox entries belonging to the current account. */
+  @Delete('inbox')
+  clearInbox(@Req() req: Request): Promise<SuccessResponse<null>> {
+    const account = req['user'] as Account;
+    return this.notificationsService.clearInbox(account.id);
   }
 
   @Post('list')

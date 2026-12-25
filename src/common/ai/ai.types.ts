@@ -72,6 +72,11 @@ export interface AiCompletionResult {
   id: string;
   model: string;
   content: string | null;
+  /**
+   * Provider-supplied chain of thought, when exposed separately from
+   * `content` (e.g. LM Studio's `reasoning_content` for Qwen/DeepSeek).
+   */
+  reasoning: string | null;
   toolCalls: AiToolCall[];
   finishReason: AiFinishReason | null;
   usage: AiUsage | null;

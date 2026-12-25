@@ -16,7 +16,8 @@ import {
 
 /**
  * BullMQ consumer that resolves the recipients of a newly created
- * notification and inserts their UserNotification inbox rows.
+ * notification, inserts their UserNotification inbox rows and pushes the new
+ * inbox entries to those recipients over WebSockets.
  */
 @Injectable()
 export class NotificationWorkerService

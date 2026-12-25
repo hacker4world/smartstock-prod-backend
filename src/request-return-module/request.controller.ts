@@ -167,8 +167,10 @@ export class ProductRequestController {
   @RequirePermission(PermissionName.CONFIRM_PENDING_REQUEST)
   async confirm(
     @Param('id', ParseIntPipe) id: number,
+    @Req() req: Request,
   ): Promise<SuccessResponse<ProductRequest>> {
-    return this.productRequestService.confirm(id);
+    const actorAccountId = (req['user'] as Account | undefined)?.id;
+    return this.productRequestService.confirm(id, actorAccountId);
   }
 
   @Post(':id/turn-into-export')

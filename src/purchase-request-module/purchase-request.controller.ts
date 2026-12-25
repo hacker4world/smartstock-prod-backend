@@ -118,8 +118,10 @@ export class PurchaseRequestController {
   @RequirePermission(PermissionName.CONFIRM_PENDING_PURCHASE_REQUEST)
   confirm(
     @Param('id', ParseIntPipe) id: number,
+    @Req() req: Request,
   ): Promise<SuccessResponse<PurchaseRequest>> {
-    return this.purchaseRequestService.confirm(id);
+    const actorAccountId = (req['user'] as Account | undefined)?.id;
+    return this.purchaseRequestService.confirm(id, actorAccountId);
   }
 
   @Delete(':id')

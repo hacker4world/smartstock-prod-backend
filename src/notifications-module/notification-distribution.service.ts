@@ -1,15 +1,18 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { Account } from '../accounts-module/entities/account.entity';
 import { PermissionName } from '../roles-module/permission.enum';
+import { WebsocketService } from '../common/websocket/websocket.service';
 import { Notification } from './entities/notification.entity';
 import { UserNotification } from './entities/user-notification.entity';
 
 /**
  * Fans a notification out to every account whose role currently grants the
  * RECEIVE_NOTIFICATIONS permission, except the account that triggered the
- * notification. Runs inside the BullMQ worker.
+ * notification. Runs inside the BullMQ worker. After the inbox rows are
+ * persisted, each recipient's open WebSocket clients receive the new inbox
+ * entry in real time.
  */
 @Injectable()
 export class NotificationDistributionService {
@@ -22,6 +25,7 @@ export class NotificationDistributionService {
     private readonly accountRepository: Repository<Account>,
     @InjectRepository(UserNotification)
     private readonly userNotificationRepository: Repository<UserNotification>,
+    private readonly websocketService: WebsocketService,
   ) {}
 
   async distributeNotification(notificationId: number): Promise<number> {
@@ -62,23 +66,64 @@ export class NotificationDistributionService {
       return 0;
     }
 
-    const rows = recipients.map(({ id }) => ({
-      accountId: Number(id),
-      notificationId: notification.id,
-      isSeen: false,
-    }));
+    const recipientIds = recipients.map(({ id }) => Number(id));
 
-    await this.userNotificationRepository
-      .createQueryBuilder()
-      .insert()
-      .into(UserNotification)
-      .values(rows)
-      .orIgnore()
-      .execute();
+    // A retried BullMQ job must not create duplicate inbox rows nor emit the
+    // same realtime notification twice.
+    const existingRows = await this.userNotificationRepository.find({
+      where: {
+        notificationId: notification.id,
+        accountId: In(recipientIds),
+      },
+      select: ['id', 'accountId'],
+    });
+    const existingAccountIds = new Set(
+      existingRows.map((row) => Number(row.accountId)),
+    );
+    const newRecipientIds = recipientIds.filter(
+      (accountId) => !existingAccountIds.has(accountId),
+    );
+
+    if (newRecipientIds.length > 0) {
+      const rows = newRecipientIds.map((accountId) => ({
+        accountId,
+        notificationId: notification.id,
+        isSeen: false,
+      }));
+
+      await this.userNotificationRepository
+        .createQueryBuilder()
+        .insert()
+        .into(UserNotification)
+        .values(rows)
+        .orIgnore()
+        .execute();
+
+      // Fetch the persisted inbox rows so the realtime payload carries the
+      // same UserNotification id that GET /notifications/unseen returns.
+      const createdRows = await this.userNotificationRepository.find({
+        where: {
+          notificationId: notification.id,
+          accountId: In(newRecipientIds),
+        },
+        select: ['id', 'accountId', 'notificationId', 'isSeen'],
+      });
+
+      for (const row of createdRows) {
+        this.websocketService.emitToUser(Number(row.accountId), 'notification', {
+          id: row.id,
+          notificationId: notification.id,
+          date: notification.date,
+          message: notification.message,
+          type: notification.type,
+          isSeen: row.isSeen,
+        });
+      }
+    }
 
     this.logger.log(
-      `Notification #${notificationId} distribuée à ${rows.length} utilisateur(s).`,
+      `Notification #${notificationId} distribuée à ${recipientIds.length} utilisateur(s).`,
     );
-    return rows.length;
+    return recipientIds.length;
   }
 }

@@ -57,10 +57,34 @@ function toInt(
  * credentials configured. The client raises a descriptive error the first time
  * it is used without an API key.
  */
+/**
+ * Ensures a provider base URL includes the API version path.
+ *
+ * A bare origin such as `http://127.0.0.1:1234` (common for local servers
+ * like LM Studio, Ollama or vLLM) must be called as `/v1/...`; without the
+ * prefix the server answers with an unexpected endpoint payload. URLs that
+ * already carry a path (e.g. `https://api.openai.com/v1`, `.../api/v1`) are
+ * left untouched.
+ */
+export function normalizeAiBaseUrl(raw: string): string {
+  const trimmed = raw.trim().replace(/\/+$/, '');
+  try {
+    const url = new URL(trimmed);
+    if (url.pathname === '' || url.pathname === '/') {
+      url.pathname = '/v1';
+      return url.toString().replace(/\/+$/, '');
+    }
+  } catch {
+    // Fall through and return the configured value unchanged.
+  }
+  return trimmed;
+}
+
 export function loadAiConfig(configService: ConfigService): AiConfig {
+  const rawBaseUrl =
+    configService.get<string>(AI_ENV.baseUrl)?.trim() || DEFAULT_AI_BASE_URL;
   return {
-    baseUrl:
-      configService.get<string>(AI_ENV.baseUrl)?.trim() || DEFAULT_AI_BASE_URL,
+    baseUrl: normalizeAiBaseUrl(rawBaseUrl),
     apiKey: configService.get<string>(AI_ENV.apiKey)?.trim() ?? '',
     model: configService.get<string>(AI_ENV.model)?.trim() || DEFAULT_AI_MODEL,
     timeoutMs: toInt(

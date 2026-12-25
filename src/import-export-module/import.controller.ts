@@ -150,8 +150,10 @@ export class ImportController {
   @RequirePermission(PermissionName.CONFIRM_IMPORT)
   confirm(
     @Param('id', ParseIntPipe) id: number,
+    @Req() req: Request,
   ): Promise<SuccessResponse<Import>> {
-    return this.importService.confirm(id);
+    const actorAccountId = (req['user'] as Account | undefined)?.id;
+    return this.importService.confirm(id, actorAccountId);
   }
 
   @Delete(':id')

@@ -189,6 +189,10 @@ describe('ExportService per-warehouse stock', () => {
       },
       42,
     );
+    expect(notificationsService.create).toHaveBeenCalledWith(
+      expect.objectContaining({ type: NotificationType.EXPORT_CONFIRMED }),
+      42,
+    );
     expect(response.data.confirmed).toBe(true);
   });
 

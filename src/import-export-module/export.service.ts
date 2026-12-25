@@ -1030,6 +1030,16 @@ export class ExportService {
     exportEntity.confirmed = true;
     const confirmedExport = await this.exportRepository.save(exportEntity);
 
+    this.notificationsService
+      .create(
+        {
+          message: `Exportation confirmée le ${new Date(confirmedExport.date).toLocaleDateString()}`,
+          type: NotificationType.EXPORT_CONFIRMED,
+        },
+        actorAccountId,
+      )
+      .catch(() => {});
+
     return successResponse(
       confirmedExport,
       'Exportation confirmée avec succès',

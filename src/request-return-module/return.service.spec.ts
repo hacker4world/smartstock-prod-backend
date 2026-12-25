@@ -53,7 +53,7 @@ describe('ProductReturnService', () => {
         },
         { provide: ConfigService, useValue: { get: jest.fn().mockReturnValue(10) } },
         { provide: NotificationsService, useValue: notificationsService },
-        { provide: PdfGenerationService, useValue: {} },
+        { provide: PdfGenerationService, useValue: { generateBonDeRetourForRetour: jest.fn().mockResolvedValue({ filename: 'bon.html' }) } },
       ],
     }).compile();
 
@@ -132,6 +132,35 @@ describe('ProductReturnService', () => {
 
       await expect(service.createForAccount(9, dto)).rejects.toThrow(
         BadRequestException,
+      );
+    });
+  });
+
+  describe('confirm', () => {
+    it('notifies other users when a return is confirmed', async () => {
+      const pending = {
+        id: 5,
+        date: '2026-12-20',
+        confirmed: false,
+        returnItems: [{ product: { id: 3 }, returnedStock: 2 }],
+      } as unknown as Return;
+      returnRepository.findOne.mockResolvedValueOnce(pending);
+      returnRepository.findOne.mockResolvedValueOnce({
+        ...pending,
+        confirmed: true,
+      } as Return);
+      returnRepository.save.mockImplementation(async (entity: any) => entity);
+
+      const result = await service.confirm(
+        5,
+        { items: [{ productId: 3, restock: false }] } as any,
+        9,
+      );
+
+      expect(result.data.confirmed).toBe(true);
+      expect(notificationsService.create).toHaveBeenCalledWith(
+        expect.objectContaining({ type: NotificationType.RETURN_CONFIRMED }),
+        9,
       );
     });
   });

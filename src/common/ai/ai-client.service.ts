@@ -77,6 +77,25 @@ export class AiClientService {
       this.buildRequest(messages, options),
     );
 
+    // Some OpenAI-compatible servers (notably LM Studio) answer misrouted or
+    // malformed requests with HTTP 200 and an `{ error: ... }` body instead of
+    // proper choices, so validate the payload before reading it.
+    const raw = completion as unknown as {
+      choices?: unknown;
+      error?: unknown;
+    };
+    if (!Array.isArray(raw.choices)) {
+      const detail =
+        typeof raw.error === 'string'
+          ? raw.error
+          : raw.error !== undefined
+            ? JSON.stringify(raw.error)
+            : 'response contained no "choices" array';
+      throw new Error(
+        `AI provider returned an invalid chat completion response from ${this.config.baseUrl}: ${detail}`,
+      );
+    }
+
     const choice = completion.choices[0];
     if (!choice) {
       throw new Error('AI provider returned no completion choices.');
@@ -88,6 +107,7 @@ export class AiClientService {
       id: completion.id,
       model: completion.model,
       content: message.content ?? null,
+      reasoning: this.extractReasoning(message),
       toolCalls: this.extractToolCalls(message.tool_calls),
       finishReason: choice.finish_reason ?? null,
       usage: completion.usage ?? null,
@@ -131,6 +151,22 @@ export class AiClientService {
         ? { response_format: options.responseFormat }
         : {}),
     };
+  }
+
+  /**
+   * Reads provider-specific reasoning text that lives beside `content`.
+   * LM Studio uses `reasoning_content`; some other servers use `reasoning`.
+   */
+  private extractReasoning(message: unknown): string | null {
+    if (!message || typeof message !== 'object') {
+      return null;
+    }
+    const record = message as Record<string, unknown>;
+    const value = record.reasoning_content ?? record.reasoning;
+    if (typeof value === 'string' && value.trim() !== '') {
+      return value;
+    }
+    return null;
   }
 
   private extractToolCalls(

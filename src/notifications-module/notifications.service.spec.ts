@@ -149,10 +149,9 @@ describe('NotificationsService', () => {
         actorAccountId: 42,
       });
       expect(result.data.actorAccountId).toBe(42);
-      expect(websocketService.broadcast).toHaveBeenCalledWith(
-        'notification',
-        expect.objectContaining({ actorAccountId: 42 }),
-      );
+      // Realtime delivery is handled by the BullMQ distribution job after the
+      // inbox rows are inserted, not at notification creation time.
+      expect(websocketService.broadcast).not.toHaveBeenCalled();
     });
 
     it('stores no actor for system notifications', async () => {
@@ -211,6 +210,79 @@ describe('NotificationsService', () => {
       await expect(
         service.markInboxOneAsSeen(1, 3),
       ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('returns every inbox entry including already read ones', async () => {
+      const date = new Date('2026-12-20T10:00:00Z');
+      const builder = createQueryBuilderMock({
+        getMany: jest.fn().mockResolvedValue([
+          {
+            id: 1,
+            notificationId: 7,
+            accountId: 3,
+            isSeen: false,
+            notification: { ...baseNotification, id: 7, date },
+          },
+          {
+            id: 2,
+            notificationId: 8,
+            accountId: 3,
+            isSeen: true,
+            notification: { ...baseNotification, id: 8, date },
+          },
+        ]),
+      });
+      const { service } = buildService({
+        notificationRepository: {},
+        notificationSeenRepository: {},
+        userNotificationRepository: {
+          createQueryBuilder: jest.fn().mockReturnValue(builder),
+        },
+      });
+
+      const result = await service.findAllForInbox(3);
+
+      expect(builder.where).toHaveBeenCalledWith(
+        'userNotification.accountId = :accountId',
+        { accountId: 3 },
+      );
+      expect(builder.andWhere).toHaveBeenCalledWith(
+        '(notification.actorAccountId IS NULL OR notification.actorAccountId != :accountId)',
+        { accountId: 3 },
+      );
+      expect(result.data.items).toEqual([
+        {
+          id: 1,
+          notificationId: 7,
+          date,
+          message: baseNotification.message,
+          type: baseNotification.type,
+          isSeen: false,
+        },
+        {
+          id: 2,
+          notificationId: 8,
+          date,
+          message: baseNotification.message,
+          type: baseNotification.type,
+          isSeen: true,
+        },
+      ]);
+      expect(result.data.unseenCount).toBe(1);
+    });
+
+    it('clears only the requesting account inbox', async () => {
+      const deleteMock = jest.fn().mockResolvedValue({ affected: 2 });
+      const { service } = buildService({
+        notificationRepository: {},
+        notificationSeenRepository: {},
+        userNotificationRepository: { delete: deleteMock },
+      });
+
+      const result = await service.clearInbox(3);
+
+      expect(deleteMock).toHaveBeenCalledWith({ accountId: 3 });
+      expect(result.data).toBeNull();
     });
   });
 

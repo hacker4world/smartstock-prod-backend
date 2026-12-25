@@ -25,6 +25,8 @@ import {
   successResponse,
 } from '../common/utils/success-response';
 import { PdfGenerationService } from 'src/common/document-generation/document-generation.service';
+import { NotificationsService } from '../notifications-module/notifications.service';
+import { NotificationType } from '../notifications-module/enums/notification-type.enum';
 import {
   buildGroupedExcelBuffer,
   EXCEL_DATE_FORMAT,
@@ -49,6 +51,7 @@ export class PurchaseRequestService {
     @InjectRepository(Product)
     private readonly productRepository: Repository<Product>,
     private readonly configService: ConfigService,
+    private readonly notificationsService: NotificationsService,
     private readonly documentService: PdfGenerationService,
   ) {}
 
@@ -266,7 +269,10 @@ export class PurchaseRequestService {
     );
   }
 
-  async confirm(id: number): Promise<SuccessResponse<PurchaseRequest>> {
+  async confirm(
+    id: number,
+    actorAccountId?: number | null,
+  ): Promise<SuccessResponse<PurchaseRequest>> {
     const requestEntity = await this.purchaseRequestRepository.findOne({
       where: { id } as FindOptionsWhere<PurchaseRequest>,
       relations: PURCHASE_REQUEST_RELATIONS,
@@ -318,6 +324,16 @@ export class PurchaseRequestService {
     requestEntity.confirmed = true;
     const confirmedRequest =
       await this.purchaseRequestRepository.save(requestEntity);
+
+    this.notificationsService
+      .create(
+        {
+          message: `Demande d’achat confirmée le ${new Date(confirmedRequest.date).toLocaleDateString()}`,
+          type: NotificationType.PURCHASE_REQUEST_CONFIRMED,
+        },
+        actorAccountId,
+      )
+      .catch(() => {});
 
     return successResponse(
       confirmedRequest,

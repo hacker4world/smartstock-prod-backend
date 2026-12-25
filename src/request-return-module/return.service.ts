@@ -417,6 +417,7 @@ export class ProductReturnService {
   async confirm(
     id: number,
     confirmDto: ConfirmReturnDto,
+    actorAccountId?: number | null,
   ): Promise<SuccessResponse<Return>> {
     // 1. Fetch the return with all items and their products
     const returnEntity = await this.returnRepository.findOne({
@@ -494,6 +495,16 @@ export class ProductReturnService {
     returnEntity.confirmed = true;
 
     const confirmedReturn = await this.returnRepository.save(returnEntity);
+
+    this.notificationsService
+      .create(
+        {
+          message: `Retour confirmé le ${new Date(confirmedReturn.date).toLocaleDateString()}`,
+          type: NotificationType.RETURN_CONFIRMED,
+        },
+        actorAccountId,
+      )
+      .catch(() => {});
 
     // 6. Reload with relations for response
     const fullReturn = await this.returnRepository.findOne({

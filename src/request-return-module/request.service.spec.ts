@@ -57,7 +57,7 @@ describe('RequestService', () => {
         { provide: getRepositoryToken(ExportItem), useValue: {} },
         { provide: ConfigService, useValue: { get: jest.fn().mockReturnValue(10) } },
         { provide: NotificationsService, useValue: notificationsService },
-        { provide: PdfGenerationService, useValue: {} },
+        { provide: PdfGenerationService, useValue: { generateFicheExpeditionForDemande: jest.fn().mockResolvedValue({ filename: 'fiche.html' }) } },
       ],
     }).compile();
 
@@ -135,6 +135,28 @@ describe('RequestService', () => {
 
       await expect(service.createForAccount(7, dto)).rejects.toThrow(
         BadRequestException,
+      );
+    });
+  });
+
+  describe('confirm', () => {
+    it('notifies other users when a request is confirmed', async () => {
+      const pending = {
+        id: 4,
+        date: '2026-12-20',
+        confirmed: false,
+        requestItems: [{ product: { id: 2 } }],
+      } as unknown as ProductRequest;
+      requestRepository.findOne.mockResolvedValue(pending);
+      productRepository.findOne.mockResolvedValue({ id: 2 } as Product);
+      requestRepository.save.mockImplementation(async (entity: any) => entity);
+
+      const result = await service.confirm(4, 7);
+
+      expect(result.data.confirmed).toBe(true);
+      expect(notificationsService.create).toHaveBeenCalledWith(
+        expect.objectContaining({ type: NotificationType.REQUEST_CONFIRMED }),
+        7,
       );
     });
   });

@@ -92,8 +92,8 @@ export class NotificationsService {
     const savedNotification =
       await this.notificationRepository.save(notification);
 
-    this.websocketService.broadcast('notification', savedNotification);
-
+    // Realtime delivery happens in the BullMQ distribution job once the
+    // per-account inbox rows exist (see NotificationDistributionService).
     await this.scheduleDistribution(savedNotification.id);
 
     return successResponse(savedNotification, 'Notification créée avec succès');
@@ -226,6 +226,55 @@ export class NotificationsService {
     return successResponse(
       { items, unseenCount: items.length },
       'Notifications non lues récupérées avec succès',
+    );
+  }
+
+  /**
+   * Every notification from the account's personal inbox, including already
+   * read entries, ordered from newest to oldest.
+   */
+  async findAllForInbox(
+    accountId: number,
+  ): Promise<SuccessResponse<UserNotificationListResult>> {
+    if (!this.userNotificationRepository) {
+      return successResponse(
+        { items: [], unseenCount: 0 },
+        'Notifications récupérées avec succès',
+      );
+    }
+
+    const rows = await this.userNotificationRepository
+      .createQueryBuilder('userNotification')
+      .innerJoinAndSelect('userNotification.notification', 'notification')
+      .where('userNotification.accountId = :accountId', { accountId })
+      .andWhere(
+        '(notification.actorAccountId IS NULL OR notification.actorAccountId != :accountId)',
+        { accountId },
+      )
+      .orderBy('notification.date', 'DESC')
+      .addOrderBy('userNotification.id', 'DESC')
+      .getMany();
+
+    const items = rows
+      .filter((row) => row.notification != null)
+      .map((row) => this.toInboxItem(row));
+    const unseenCount = items.filter((item) => !item.isSeen).length;
+
+    return successResponse(
+      { items, unseenCount },
+      'Notifications récupérées avec succès',
+    );
+  }
+
+  /** Removes every inbox entry belonging to the requesting account. */
+  async clearInbox(accountId: number): Promise<SuccessResponse<null>> {
+    if (this.userNotificationRepository) {
+      await this.userNotificationRepository.delete({ accountId });
+    }
+
+    return successResponse(
+      null,
+      'Toutes les notifications ont été supprimées',
     );
   }
 
