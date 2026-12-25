@@ -89,6 +89,7 @@ export class AiController {
       request.user,
       dto.conversationId,
       dto.message,
+      dto.requestId,
     );
     return successResponse(result);
   }

@@ -34,6 +34,19 @@ async function bootstrap() {
 
   app.useStaticAssets(join(__dirname, '..', 'uploads'), {
     prefix: '/uploads/',
+    setHeaders: (res, filePath) => {
+      const normalizedPath = String(filePath).replace(/\\/g, '/');
+      if (/\/ai-documents\/generated\//i.test(normalizedPath)) {
+        // Generated agent documents must always download rather than render
+        // inline on the API origin, even if markup slipped through sanitizing.
+        res.setHeader('Content-Disposition', 'attachment');
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader(
+          'Content-Security-Policy',
+          "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox",
+        );
+      }
+    },
   });
 
   await app.listen(process.env.PORT ?? 3000);

@@ -1,6 +1,7 @@
 import { Global, Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { WebsocketModule } from '../websocket/websocket.module';
 import { AI_CONFIG, loadAiConfig } from './ai.config';
 import { AiClientService } from './ai-client.service';
 import { AiChatLoggerService } from './ai-logger.service';
@@ -12,6 +13,12 @@ import { AiConversation } from './entities/ai-conversation.entity';
 import { AiMessage } from './entities/ai-message.entity';
 import { DiscoveryQueryService } from './queries/discovery-query.service';
 import { InventoryQueryService } from './queries/inventory-query.service';
+import { ReferenceQueryService } from './queries/reference-query.service';
+import { OperationsQueryService } from './queries/operations-query.service';
+import { FieldQueryService } from './queries/field-query.service';
+import { RecordsQueryService } from './queries/records-query.service';
+import { DocumentsQueryService } from './documents/documents-query.service';
+import { GeneratedDocumentsService } from './documents/generated-documents.service';
 import { SmartStockToolsService } from './tools/smartstock-tools.service';
 import { JwtAuthGuard } from '../guards/jwt-auth.guard';
 
@@ -27,6 +34,7 @@ import { JwtAuthGuard } from '../guards/jwt-auth.guard';
   imports: [
     ConfigModule,
     TypeOrmModule.forFeature([AiConversation, AiMessage]),
+    WebsocketModule,
   ],
   providers: [
     {
@@ -40,6 +48,12 @@ import { JwtAuthGuard } from '../guards/jwt-auth.guard';
     AiConversationService,
     DiscoveryQueryService,
     InventoryQueryService,
+    ReferenceQueryService,
+    OperationsQueryService,
+    FieldQueryService,
+    RecordsQueryService,
+    DocumentsQueryService,
+    GeneratedDocumentsService,
     SmartStockToolsService,
     AiService,
     JwtAuthGuard,

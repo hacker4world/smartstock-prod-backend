@@ -12,7 +12,9 @@ export class WebsocketService {
 
   broadcast(event: string, data: unknown): void {
     if (!this.gateway.server) return;
-    this.gateway.server.emit(event, data);
+    // Keep broadcast events (e.g. stock alerts) limited to accounts with the
+    // RECEIVE_NOTIFICATIONS permission, as before all accounts could connect.
+    this.gateway.server.to('notifications').emit(event, data);
   }
 
   emitToRoom(room: string, event: string, data: unknown): void {

@@ -45,6 +45,8 @@ export class WebsocketGateway
   /**
    * Connected clients indexed by account id. One account can have several
    * open tabs/clients; every matching socket receives targeted events.
+   * Every confirmed account may connect so it can receive its own AI agent
+   * feedback; notifications themselves are only emitted to permitted accounts.
    */
   private readonly clientsByAccount = new Map<number, Map<string, Socket>>();
 
@@ -99,16 +101,11 @@ export class WebsocketGateway
             permission.name === PermissionName.RECEIVE_NOTIFICATIONS,
         ) ?? false;
 
-      if (!canReceiveNotifications) {
-        this.logger.warn(
-          `Client ${client.id} sans permission de recevoir les notifications — déconnexion`,
-        );
-        client.disconnect();
-        return;
-      }
-
       client.data.accountId = account.id;
       await client.join(`user_${account.id}`);
+      if (canReceiveNotifications) {
+        await client.join('notifications');
+      }
       // The socket may have dropped while joining the room.
       if (client.disconnected) return;
       this.registerClient(account.id, client);

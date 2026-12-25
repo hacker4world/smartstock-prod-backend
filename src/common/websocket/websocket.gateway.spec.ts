@@ -65,6 +65,7 @@ describe('WebsocketGateway', () => {
       relations: ['role', 'role.permissions'],
     });
     expect(socket.join).toHaveBeenCalledWith('user_7');
+    expect(socket.join).toHaveBeenCalledWith('notifications');
     expect(socket.disconnect).not.toHaveBeenCalled();
     expect(gateway.getConnectionCount(7)).toBe(1);
     expect(gateway.getConnectedAccountIds()).toEqual([7]);
@@ -119,7 +120,7 @@ describe('WebsocketGateway', () => {
     expect(gateway.getConnectedAccountIds()).toEqual([]);
   });
 
-  it('rejects accounts without the notifications permission', async () => {
+  it('registers confirmed accounts without the notifications permission but excludes them from notifications', async () => {
     const { gateway } = createGateway({
       verifiedPayload: { sub: 7 },
       account: {
@@ -128,7 +129,28 @@ describe('WebsocketGateway', () => {
         role: { permissions: [{ name: PermissionName.ACCESS_PRODUCTS_PAGE }] },
       },
     });
-    const socket = createSocket('socket-forbidden', {
+    const socket = createSocket('socket-no-notifications', {
+      handshake: { auth: { token: 'valid-token' }, headers: {} },
+    });
+
+    await gateway.handleConnection(socket);
+
+    expect(socket.disconnect).not.toHaveBeenCalled();
+    expect(socket.join).toHaveBeenCalledWith('user_7');
+    expect(socket.join).not.toHaveBeenCalledWith('notifications');
+    expect(gateway.getConnectedAccountIds()).toEqual([7]);
+  });
+
+  it('rejects unconfirmed accounts', async () => {
+    const { gateway } = createGateway({
+      verifiedPayload: { sub: 7 },
+      account: {
+        id: 7,
+        confirmed: false,
+        role: { permissions: [{ name: PermissionName.RECEIVE_NOTIFICATIONS }] },
+      },
+    });
+    const socket = createSocket('socket-unconfirmed', {
       handshake: { auth: { token: 'valid-token' }, headers: {} },
     });
 
